@@ -4,8 +4,9 @@ Tienda de accesorios de tecnología desarrollada para aprender el recorrido comp
 aplicación, contenedores, pruebas y despliegue. Hoy funcionan el catálogo, el carrito
 y la creación de pedidos de prueba en el entorno local.
 
-El proyecto seguirá con una pipeline, Terraform, Kubernetes, GitOps, observabilidad
-y entregas progresivas. Esas partes todavía no están implementadas.
+Incluye un workflow de integración continua para GitHub Actions. El proyecto seguirá
+con publicación de imágenes, Terraform, Kubernetes, GitOps, observabilidad y entregas
+progresivas; esas partes todavía no están implementadas.
 
 ## Qué funciona
 
@@ -182,10 +183,58 @@ comprueba que el pedido exista y que repetir su clave no vuelva a descontar stoc
 Al terminar retira solamente los contenedores, la red y el volumen de esa prueba.
 Necesita el mismo `.env` local, Docker y una versión de Compose compatible con `!reset`.
 
+## Integración continua en GitHub
+
+El workflow `.github/workflows/ci.yml` se ejecuta al hacer push a `main`, abrir o actualizar
+un pull request y también desde la opción manual de GitHub Actions.
+
+Tiene dos jobs:
+
+1. **Dockerfiles y scripts:** revisa sintaxis de Bash y JavaScript, valida Compose y ejecuta
+   Hadolint, ShellCheck y Actionlint. Las advertencias y los errores de los linters detienen
+   el job; los avisos informativos de Hadolint se muestran sin bloquear.
+2. **Aplicación y pedido completo:** construye las imágenes y levanta un proyecto Compose
+   aislado. Ejecuta las pruebas del catálogo, pedidos, controles de la web y pedido por HTTP.
+   Si falla un grupo, conserva su resultado y ejecuta los otros para reunir los reportes.
+
+Si falla el primer job, el segundo no empieza. Al terminar las pruebas se guardan reportes
+JUnit XML, un resumen y logs de los servicios como artifact, con retención de siete días.
+El entorno de pruebas se retira al finalizar, también cuando falla alguna comprobación.
+El código de salida del proceso determina si el job queda aprobado o fallido.
+
+El runner es una máquina temporal de GitHub con Ubuntu y Docker. Las pruebas usan datos
+ficticios propios, sin leer el `.env` de desarrollo ni necesitar credenciales de AWS,
+GitHub personales o del registry. El token del workflow solo tiene permiso de lectura
+del repositorio. Las actions están fijadas por SHA y las imágenes de los linters por digest.
+
+Esta etapa comprueba y construye la aplicación. Todavía no publica las imágenes ni hace
+un despliegue. Una ejecución aprobada de CI demuestra el resultado de esas comprobaciones;
+no significa que haya un entorno de AWS funcionando.
+
+Para repetir el flujo localmente en Linux/WSL:
+
+```bash
+bash scripts/ci.sh check
+bash scripts/ci.sh test
+```
+
+Desde PowerShell, si Git está instalado en su ruta habitual:
+
+```powershell
+& 'C:\Program Files\Git\bin\bash.exe' scripts/ci.sh check
+& 'C:\Program Files\Git\bin\bash.exe' scripts/ci.sh test
+```
+
+El script de pruebas exige un nombre nuevo con prefijo `tienda-cloud-ci-` y rechaza
+recursos ya existentes con ese nombre. No modifica el proyecto local `tienda-cloud`.
+Los reportes quedan en `output/ci/<nombre-del-proyecto>/`, una carpeta excluida de Git.
+
 ## Archivos principales
 
 | Archivo | Función |
 | --- | --- |
+| `.github/workflows/ci.yml` | Eventos, jobs y artifacts de GitHub Actions. |
+| `scripts/ci.sh` | Validaciones y pruebas reproducibles en un entorno aislado. |
 | `compose.yaml` | Servicios, dependencias, volumen, puertos y perfil de pruebas. |
 | `.env.example` | Plantilla local de contraseñas y puertos. |
 | `db/init/01-catalog.sh` | Inicialización de productos y cuenta de lectura. |
@@ -217,7 +266,7 @@ código, usar `docker compose up --build -d --wait`.
 
 ## Siguientes hitos
 
-- Automatizar pruebas, análisis y publicación desde GitHub.
+- Incorporar análisis de seguridad y publicación de imágenes desde GitHub.
 - Crear infraestructura reproducible y desplegar en Kubernetes.
 - Agregar GitOps, métricas y una estrategia de despliegue progresivo.
 - Incorporar control de acceso antes de permitir uso público con datos de usuarios.
