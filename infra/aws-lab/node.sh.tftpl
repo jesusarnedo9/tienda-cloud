@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+set -euo pipefail
+hostnamectl set-hostname '${hostname}'
+printf 'Base de infraestructura de Tienda Cloud preparada.\n' > /var/lib/tienda-cloud-infra-ready
+# El bootstrap de Kubernetes se ejecuta despues de verificar los permisos del laboratorio.
+# No se envian credenciales AWS, claves privadas ni tokens del cluster por user-data.

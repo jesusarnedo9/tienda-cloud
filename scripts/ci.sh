@@ -40,6 +40,8 @@ check() {
     docker run --rm -i --entrypoint actionlint rhysd/actionlint:1.7.7@sha256:887a259a5a534f3c4f36cb02dca341673c6089431057242cdc931e9f133147e9 - < .github/workflows/ci.yml
     printf '\nKubernetes: manifiestos y referencias de imagenes\n'
     bash scripts/check-kubernetes.sh
+    printf '\nTerraform: validacion y planes simulados\n'
+    bash scripts/check-terraform.sh
 }
 
 project_name=""

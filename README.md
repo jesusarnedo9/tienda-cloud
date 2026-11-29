@@ -6,8 +6,9 @@ y la creación de pedidos de prueba en el entorno local.
 
 Incluye un workflow de GitHub Actions con pruebas, escaneo de imágenes y publicación
 en GHCR. También tiene un despliegue local en Kubernetes, con réplicas, migraciones y
-almacenamiento persistente. Terraform, AWS, GitOps, observabilidad y entregas progresivas
-son los siguientes hitos.
+almacenamiento persistente. La base de infraestructura con Terraform ya tiene pruebas
+simuladas; todavía falta probarla en la sesión de AWS. El despliegue en AWS, GitOps,
+observabilidad y entregas progresivas son los siguientes hitos.
 
 ## Qué funciona
 
@@ -216,7 +217,7 @@ flowchart LR
 ```
 
 1. **Validar:** sintaxis, Hadolint, ShellCheck, Actionlint, pruebas de integridad y
-   manifiestos Kubernetes con Kubeconform y referencias fijadas a la release.
+   manifiestos Kubernetes con Kubeconform y referencias fijadas a la release, más validación de Terraform con mocks.
 2. **Pruebas:** construye la aplicación, ejecuta sus pruebas y exporta las cuatro imágenes
    de ejecución que se usaron: catálogo, pedidos, web y PostgreSQL.
 3. **Seguridad:** verifica los archivos recibidos, escanea esas imágenes con Trivy y genera
@@ -297,6 +298,13 @@ la base pública de vulnerabilidades, sin datos de la tienda. Los archivos a esc
 a un volumen temporal de Docker y se verifica otra vez su SHA256. Ese volumen se retira al terminar;
 esto evita lecturas muy lentas de archivos comprimidos desde Windows.
 
+## Infraestructura del laboratorio
+
+`infra/aws-lab` define una red y nodos EC2 para el siguiente despliegue. Se validó con
+cinco planes simulados, sin credenciales ni recursos reales. La [guía de Terraform](infra/aws-lab/README.md)
+explica los archivos, la renovación de credenciales temporales y la preparación del plan.
+Todavía falta verificar permisos y cuotas de la sesión antes de crear la infraestructura.
+
 ## Archivos principales
 
 | Archivo | Función |
@@ -314,6 +322,10 @@ esto evita lecturas muy lentas de archivos comprimidos desde Windows.
 | `scripts/check-kubernetes.sh` | Valida manifiestos y referencias desde CI, sin acceso a un clúster. |
 | `deploy/kubernetes/` | Recursos base, configuración de kind y digests del entorno local. |
 | `deploy/releases/450f9e5.json` | Release publicada que usa el primer despliegue local. |
+| `infra/aws-lab/` | Red, instancias y pruebas simuladas de Terraform. |
+| `scripts/aws-lab-session.sh` | Carga credenciales temporales en la terminal, sin escribirlas en archivos. |
+| `scripts/aws-lab-plan.sh` | Comprueba la sesión y genera un plan para revisar. |
+| `scripts/check-terraform.sh` | Valida Terraform con mocks, sin acceso a AWS. |
 | `compose.yaml` | Servicios, dependencias, volumen, puertos y perfil de pruebas. |
 | `.env.example` | Plantilla local de contraseñas y puertos. |
 | `db/init/01-catalog.sh` | Inicialización de productos y cuenta de lectura. |
