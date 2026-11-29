@@ -1,0 +1,17 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../base
+images:
+  - name: tienda-cloud-catalog
+    newName: ghcr.io/jesusarnedo9/tienda-cloud-catalog
+    digest: sha256:397f30aa25490008a2236ec211e16393222dc96a56690a232a2b500a4e0e958f
+  - name: tienda-cloud-orders
+    newName: ghcr.io/jesusarnedo9/tienda-cloud-orders
+    digest: sha256:2c0fdaaa4b95c3fa72853e9063922070862ea16de5948cd6d2055b7912357157
+  - name: tienda-cloud-web
+    newName: ghcr.io/jesusarnedo9/tienda-cloud-web
+    digest: sha256:662088b36be7e35b1789ccc88501e8ea59c617a291601374e00a0dcf41325646
+  - name: postgres
+    newName: docker.io/library/postgres
+    digest: sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73

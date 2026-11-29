@@ -1,0 +1,9 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+configMapGenerator:
+  - name: db-init
+    files:
+      - 01-catalog.sh
+    options:
+      labels:
+        tienda-cloud/phase: database

@@ -1,0 +1,89 @@
+{
+  "stock_after": 34,
+  "orders_pod_before": "ba4e3657-ab4f-40f0-a5ac-491bc1d36b66",
+  "checks": [
+    "web_200",
+    "catalog",
+    "order_201",
+    "retry_200_same_order",
+    "stock_once",
+    "api_pod_replaced",
+    "db_pod_replaced",
+    "same_pvc",
+    "order_and_stock_persisted",
+    "redeploy_kept_order_and_stock",
+    "web_service_from_cluster"
+  ],
+  "pods": [
+    {
+      "phase": "Running",
+      "name": "catalog-d95d96587-99hxp",
+      "images": [
+        "ghcr.io/jesusarnedo9/tienda-cloud-catalog@sha256:397f30aa25490008a2236ec211e16393222dc96a56690a232a2b500a4e0e958f"
+      ]
+    },
+    {
+      "phase": "Running",
+      "name": "catalog-d95d96587-pdn79",
+      "images": [
+        "ghcr.io/jesusarnedo9/tienda-cloud-catalog@sha256:397f30aa25490008a2236ec211e16393222dc96a56690a232a2b500a4e0e958f"
+      ]
+    },
+    {
+      "phase": "Running",
+      "name": "db-0",
+      "images": [
+        "docker.io/library/postgres@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73"
+      ]
+    },
+    {
+      "phase": "Succeeded",
+      "name": "migrate-nsr56",
+      "images": [
+        "docker.io/library/postgres@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73"
+      ]
+    },
+    {
+      "phase": "Running",
+      "name": "orders-6b66b6977c-slfk6",
+      "images": [
+        "ghcr.io/jesusarnedo9/tienda-cloud-orders@sha256:2c0fdaaa4b95c3fa72853e9063922070862ea16de5948cd6d2055b7912357157"
+      ]
+    },
+    {
+      "phase": "Running",
+      "name": "orders-6b66b6977c-t98g8",
+      "images": [
+        "ghcr.io/jesusarnedo9/tienda-cloud-orders@sha256:2c0fdaaa4b95c3fa72853e9063922070862ea16de5948cd6d2055b7912357157"
+      ]
+    },
+    {
+      "phase": "Running",
+      "name": "web-6c74584f7d-n44jq",
+      "images": [
+        "ghcr.io/jesusarnedo9/tienda-cloud-web@sha256:662088b36be7e35b1789ccc88501e8ea59c617a291601374e00a0dcf41325646"
+      ]
+    },
+    {
+      "phase": "Running",
+      "name": "web-6c74584f7d-v222p",
+      "images": [
+        "ghcr.io/jesusarnedo9/tienda-cloud-web@sha256:662088b36be7e35b1789ccc88501e8ea59c617a291601374e00a0dcf41325646"
+      ]
+    }
+  ],
+  "release_commit": "450f9e55887a3fb05cba3c7128f448f622204181",
+  "db_pod_before": "475d49fb-1b9e-4ee6-9d5c-8368a10c6503",
+  "orders_pods_after": [
+    "f58624c8-35ee-4fbd-bfea-4479790ad9d1",
+    "83ef6f2b-0403-4ca3-bc3c-4b1899b057ae"
+  ],
+  "product_id": 2,
+  "checked_at": "2026-11-29T17:35:03.7844586Z",
+  "pvc_uid": "908c7cbd-ab78-4a95-bbe2-987830bf7e9a",
+  "stock_before": 35,
+  "order_id": "bbe67b2f-a400-4b20-92d5-7e9feb8a9114",
+  "db_pod_after": "32337b6f-8227-4483-aede-2a8e923cf575",
+  "kubernetes_version": "v1.36.4",
+  "kind_version": "v0.33.0"
+}

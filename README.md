@@ -5,8 +5,9 @@ aplicación, contenedores, pruebas y despliegue. Hoy funcionan el catálogo, el 
 y la creación de pedidos de prueba en el entorno local.
 
 Incluye un workflow de GitHub Actions con pruebas, escaneo de imágenes y publicación
-en GHCR. El proyecto seguirá con Terraform, Kubernetes, GitOps, observabilidad y
-entregas progresivas; esas partes todavía no están implementadas.
+en GHCR. También tiene un despliegue local en Kubernetes, con réplicas, migraciones y
+almacenamiento persistente. Terraform, AWS, GitOps, observabilidad y entregas progresivas
+son los siguientes hitos.
 
 ## Qué funciona
 
@@ -47,6 +48,24 @@ no son servicios con bases de datos completamente independientes.
 - `orders_app` puede leer productos, actualizar solamente la columna `stock` e insertar
   y consultar pedidos y sus líneas. No puede cambiar precios ni borrar pedidos.
 - La cuenta administradora se usa para inicializar y migrar el esquema.
+
+## Ejecutar en Kubernetes local
+
+La misma tienda también funciona en kind, con las imágenes publicadas por digest.
+Hay dos réplicas de cada API y de la web, más PostgreSQL con un PVC y un Job de migración.
+
+```powershell
+.\scripts\kubernetes-local.ps1 -Action Up
+.\scripts\kubernetes-local.ps1 -Action Open
+```
+
+El segundo comando mantiene el acceso a [localhost:8082](http://localhost:8082).
+El entorno de Compose usa otra base y puede seguir funcionando en 8080.
+
+Probamos un pedido real y su reintento, el reemplazo de un pod de pedidos y la conservación
+del pedido y el stock al recrear PostgreSQL. El mismo PVC siguió conectado. La guía está
+en [Kubernetes local](docs/KUBERNETES_LOCAL.md), con los conceptos, comandos y límites de
+esta instalación de un nodo.
 
 ## Arrancar desde PowerShell
 
@@ -196,7 +215,8 @@ flowchart LR
     publicar --> release["release.json con digests"]
 ```
 
-1. **Validar:** sintaxis, Hadolint, ShellCheck, Actionlint y pruebas de los controles de integridad.
+1. **Validar:** sintaxis, Hadolint, ShellCheck, Actionlint, pruebas de integridad y
+   manifiestos Kubernetes con Kubeconform y referencias fijadas a la release.
 2. **Pruebas:** construye la aplicación, ejecuta sus pruebas y exporta las cuatro imágenes
    de ejecución que se usaron: catálogo, pedidos, web y PostgreSQL.
 3. **Seguridad:** verifica los archivos recibidos, escanea esas imágenes con Trivy y genera
@@ -289,6 +309,11 @@ esto evita lecturas muy lentas de archivos comprimidos desde Windows.
 | `scripts/images.cjs` | Integridad, política de seguridad y manifiesto de publicación. |
 | `security/reviews.json` | Revisiones de alertas limitadas a una imagen y componente exactos, con vencimiento. |
 | `security/evidence/` | Evidencia que respalda esas revisiones. |
+| `scripts/kubernetes-local.ps1` | Prepara el clúster local, las credenciales y el despliegue por etapas. |
+| `scripts/test-kubernetes.ps1` | Pedido real, reemplazo de pods y persistencia. |
+| `scripts/check-kubernetes.sh` | Valida manifiestos y referencias desde CI, sin acceso a un clúster. |
+| `deploy/kubernetes/` | Recursos base, configuración de kind y digests del entorno local. |
+| `deploy/releases/450f9e5.json` | Release publicada que usa el primer despliegue local. |
 | `compose.yaml` | Servicios, dependencias, volumen, puertos y perfil de pruebas. |
 | `.env.example` | Plantilla local de contraseñas y puertos. |
 | `db/init/01-catalog.sh` | Inicialización de productos y cuenta de lectura. |
@@ -321,6 +346,6 @@ código, usar `docker compose up --build -d --wait`.
 ## Siguientes hitos
 
 - Incorporar análisis estático de código y ampliar los controles de seguridad.
-- Crear infraestructura reproducible y desplegar en Kubernetes.
+- Crear infraestructura reproducible en AWS con Terraform y adaptar el despliegue Kubernetes al laboratorio.
 - Agregar GitOps, métricas y una estrategia de despliegue progresivo.
 - Incorporar control de acceso antes de permitir uso público con datos de usuarios.

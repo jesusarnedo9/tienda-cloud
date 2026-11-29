@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "source_commit": "450f9e55887a3fb05cba3c7128f448f622204181",
+  "source_url": "https://github.com/jesusarnedo9/tienda-cloud",
+  "github_run_id": "46288590357",
+  "github_run_attempt": "1",
+  "published_at": "2026-11-29T17:18:54.188Z",
+  "images": {
+    "catalog": {
+      "reference": "ghcr.io/jesusarnedo9/tienda-cloud-catalog@sha256:397f30aa25490008a2236ec211e16393222dc96a56690a232a2b500a4e0e958f",
+      "tag": "ghcr.io/jesusarnedo9/tienda-cloud-catalog:sha-450f9e55887a3fb05cba3c7128f448f622204181-run-46288590357-1",
+      "platform": "linux/amd64",
+      "archive_sha256": "fd14d6a1372094feab4418c1fb37674801e9e9fdca51e4d93e303569a2f3a4ea"
+    },
+    "orders": {
+      "reference": "ghcr.io/jesusarnedo9/tienda-cloud-orders@sha256:2c0fdaaa4b95c3fa72853e9063922070862ea16de5948cd6d2055b7912357157",
+      "tag": "ghcr.io/jesusarnedo9/tienda-cloud-orders:sha-450f9e55887a3fb05cba3c7128f448f622204181-run-46288590357-1",
+      "platform": "linux/amd64",
+      "archive_sha256": "3c606539385510eb9bc7955f6b8eb1d69e2a9b809d3170fa4deb5cfb86eb060e"
+    },
+    "web": {
+      "reference": "ghcr.io/jesusarnedo9/tienda-cloud-web@sha256:662088b36be7e35b1789ccc88501e8ea59c617a291601374e00a0dcf41325646",
+      "tag": "ghcr.io/jesusarnedo9/tienda-cloud-web:sha-450f9e55887a3fb05cba3c7128f448f622204181-run-46288590357-1",
+      "platform": "linux/amd64",
+      "archive_sha256": "1131664dc7f661dd8426726a7c242ba050d178836ea8a9824bbd7509935bab72"
+    },
+    "postgres": {
+      "reference": "docker.io/library/postgres@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73",
+      "platform": "linux/amd64"
+    }
+  }
+}
