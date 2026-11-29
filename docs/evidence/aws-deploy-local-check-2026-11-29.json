@@ -1,0 +1,24 @@
+{
+  "scope": "Integracion local en namespace temporal de kind, no en AWS",
+  "release_commit": "450f9e55887a3fb05cba3c7128f448f622204181",
+  "namespace": "tienda-cloud-aws-check-b0dca343",
+  "checks": [
+    "deploy",
+    "real_order",
+    "idempotency",
+    "redeploy",
+    "same_credentials",
+    "same_pvc",
+    "order_persisted",
+    "stock_persisted"
+  ],
+  "date": "2026-11-29",
+  "source": "Prueba ejecutada localmente por el asistente sobre las funciones de despliegue y chequeo HTTP de scripts/remote/aws_deploy_node.py.",
+  "kubernetes_environment": "kind local v1.36.4",
+  "temporary_namespace_removed": true,
+  "limitations": [
+    "No ejecuta el bootstrap SSH de AWS.",
+    "No verifica la ruta de Traefik ni el acceso publico.",
+    "No acredita despliegue de la tienda en las instancias EC2."
+  ]
+}

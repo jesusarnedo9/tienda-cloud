@@ -159,16 +159,13 @@ def pinned_host_key(region, node):
     raise RuntimeError('SSH no respondio a tiempo en ' + node['name'] + '.')
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--key', default=str(Path.home() / '.ssh/labsuser.pem'))
-    args = parser.parse_args()
+def connection_context(key_argument):
     if sys.platform != 'linux':
         raise RuntimeError('Ejecuta este ayudante en la terminal Linux del laboratorio.')
     for tool in ('aws', 'ssh', 'ssh-keyscan'):
         if not shutil.which(tool):
             raise RuntimeError('Falta la herramienta ' + tool + '.')
-    key = Path(args.key).expanduser().resolve()
+    key = Path(key_argument).expanduser().resolve()
     if not key.is_file():
         raise RuntimeError('No se encontro la clave privada. Indica su ruta con --key, sin copiar su contenido.')
     os.chmod(str(key), 0o600)
@@ -199,6 +196,16 @@ def main():
     hosts.write_text('\n'.join(entries) + '\n')
     os.chmod(str(hosts), 0o600)
     (state / 'ssh-identities.json').write_text(json.dumps(identities, indent=2) + '\n')
+    return {'region': region, 'nodes': nodes, 'key': key, 'hosts': hosts, 'state': state}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--key', default=str(Path.home() / '.ssh/labsuser.pem'))
+    args = parser.parse_args()
+    connection = connection_context(args.key)
+    region, nodes = connection['region'], connection['nodes']
+    key, hosts, state = connection['key'], connection['hosts'], connection['state']
     spec = json.loads((ROOT / 'infra/tools.lock.json').read_text())['k3s']
     installer = (ROOT / 'scripts/remote/aws_k3s_node.py').read_text()
     command = 'sudo -n python3 -c ' + shlex.quote(installer)

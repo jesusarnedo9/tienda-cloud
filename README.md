@@ -6,9 +6,9 @@ y la creación de pedidos de prueba en el entorno local.
 
 Incluye un workflow de GitHub Actions con pruebas, escaneo de imágenes y publicación
 en GHCR. También tiene un despliegue local en Kubernetes, con réplicas, migraciones y
-almacenamiento persistente. La base de infraestructura con Terraform ya tiene pruebas
-simuladas; todavía falta probarla en la sesión de AWS. El despliegue en AWS, GitOps,
-observabilidad y entregas progresivas son los siguientes hitos.
+almacenamiento persistente. Terraform ya creó la red y dos instancias en AWS Academy,
+y ambos nodos quedaron listos con K3s. El despliegue de la tienda en ese clúster,
+GitOps, observabilidad y entregas progresivas son los siguientes hitos.
 
 ## Qué funciona
 
@@ -307,9 +307,17 @@ simulados para comprobar la configuración sin credenciales ni recursos reales.
 La [guía de Terraform y K3s](infra/aws-lab/README.md) explica la preparación de la sesión,
 el plan y la instalación posterior de Kubernetes con `scripts/aws_k3s.py`. Ese ayudante
 comprueba la identidad SSH contra el registro de AWS y une los nodos por la red privada.
-Tiene 29 pruebas locales; el resultado de esas pruebas no se presenta como un clúster
-real ya verificado. La evidencia de la aplicación de Terraform está en
-[el registro del primer entorno AWS](docs/evidence/aws-foundation-2026-11-29.json).
+El servidor y el worker quedaron `Ready` con K3s `v1.36.6+k3s1` en la primera sesión.
+Las evidencias registran [la creación de infraestructura](docs/evidence/aws-foundation-2026-11-29.json)
+y [los dos nodos listos](docs/evidence/aws-k3s-2026-11-29.json), según las salidas del operador.
+
+`scripts/aws_deploy.py` prepara la DB, ejecuta las migraciones y despliega las mismas
+imágenes verificadas, con dos réplicas por aplicación. Comprueba un pedido por HTTP y
+su idempotencia dentro del clúster. El conjunto de ayudantes tiene 47 pruebas locales;
+esos resultados no se presentan como evidencia de un despliegue ya probado en AWS.
+El acceso web desde Internet se configura por separado. El ayudante de despliegue se
+probó contra un namespace temporal del clúster local: conservó credenciales, PVC,
+pedido y stock al ejecutarlo otra vez. [Registro de esa prueba local](docs/evidence/aws-deploy-local-check-2026-11-29.json).
 
 ## Archivos principales
 
@@ -333,7 +341,9 @@ real ya verificado. La evidencia de la aplicación de Terraform está en
 | `scripts/aws-lab-plan.sh` | Comprueba la sesión y genera un plan para revisar. |
 | `scripts/aws_k3s.py` | Instala K3s en el inventario aplicado y comprueba la identidad de los nodos. |
 | `scripts/remote/aws_k3s_node.py` | Configura cada nodo, valida descargas y conserva los tokens fuera de Terraform. |
-| `scripts/check-bootstrap.sh` | Prueba el arranque y sus controles sin red ni credenciales. |
+| `scripts/aws_deploy.py` | Despliega y consulta la tienda usando el inventario y SSH verificados. |
+| `scripts/remote/aws_deploy_node.py` | Conserva credenciales, ordena el despliegue y comprueba el pedido dentro del clúster. |
+| `scripts/check-bootstrap.sh` | Prueba los ayudantes de AWS sin acceso a Internet ni credenciales. |
 | `scripts/check-terraform.sh` | Valida Terraform con mocks, sin acceso a AWS. |
 | `compose.yaml` | Servicios, dependencias, volumen, puertos y perfil de pruebas. |
 | `.env.example` | Plantilla local de contraseñas y puertos. |
@@ -367,6 +377,6 @@ código, usar `docker compose up --build -d --wait`.
 ## Siguientes hitos
 
 - Incorporar análisis estático de código y ampliar los controles de seguridad.
-- Verificar K3s en las instancias creadas con Terraform y desplegar allí la tienda.
+- Verificar la tienda en AWS y preparar el acceso desde nuestra computadora.
 - Agregar GitOps, métricas y una estrategia de despliegue progresivo.
 - Incorporar control de acceso antes de permitir uso público con datos de usuarios.

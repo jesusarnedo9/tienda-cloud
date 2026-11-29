@@ -7,8 +7,10 @@ modificado ni eliminado**, según la salida compartida por el operador. El inven
 contiene un servidor y un worker. La evidencia de ese paso está en
 [aws-foundation-2026-11-29.json](../../docs/evidence/aws-foundation-2026-11-29.json).
 
-El arranque de K3s se hace después, mediante SSH. Las pruebas locales del ayudante
-no sustituyen comprobar los nodos reales en estado `Ready`.
+K3s también se instaló y se comprobó en esa sesión: el servidor y el worker quedaron
+`Ready` con `v1.36.6+k3s1`. La [evidencia del clúster](../../docs/evidence/aws-k3s-2026-11-29.json)
+registra la salida compartida por el operador. El despliegue de la aplicación se
+comprueba por separado; las pruebas locales del ayudante no sustituyen esa ejecución.
 
 ## Qué define
 
@@ -27,8 +29,8 @@ Esta primera topología no tiene subredes privadas ni alta disponibilidad del co
 No crea roles IAM, EKS ni un balanceador externo.
 
 `node.sh.tftpl` configura el hostname y deja una marca de preparación. No instala
-Kubernetes ni despliega la tienda: el ayudante de K3s realiza la instalación posterior. Las reglas 6443, 10250 y UDP 8472 preparan el acceso de
-un clúster autogestionado; el último puerto nunca se abre a Internet.
+Kubernetes ni despliega la tienda: el ayudante de K3s realiza la instalación posterior.
+Las reglas 6443, 10250 y UDP 8472 preparan el acceso de un clúster autogestionado; el último puerto nunca se abre a Internet.
 
 ## Credenciales de una sesión
 
@@ -111,9 +113,29 @@ Con los archivos actualizados en la terminal del laboratorio:
 python3 scripts/aws_k3s.py
 ```
 
-El ayudante usa `~/.ssh/labsuser.pem`. Si la clave tiene otro nombre, indicar su ruta con
-`--key /ruta/al/archivo.pem`; no copiar su contenido al código. El par de claves elegido
-en el plan debe corresponder a esa clave privada.
+El ayudante usa `~/.ssh/labsuser.pem` como valor predeterminado. El par elegido en el
+plan debe corresponder a esa clave privada. En esta sesión ese archivo tenía una clave
+anterior: AWS mostraba una huella SHA-1 distinta para `vockey` y SSH rechazaba el acceso.
+
+Se obtuvo la clave de **Cloud Access → SSH key** de la sesión actual. Como el panel no
+permitió subir el archivo, se creó `sesion-actual.pem` dentro de `work` con **New File**
+y se pegó allí la clave completa. Ese archivo queda fuera del repositorio `tienda-cloud`.
+El comando que funcionó fue:
+
+```bash
+python3 scripts/aws_k3s.py --key ~/sesion-actual.pem
+```
+
+La clave privada se guarda directamente en el archivo local del laboratorio, nunca en
+el chat ni en Git. Los ayudantes ajustan sus permisos a `0600` antes de usarla. Para una
+clave RSA creada por EC2, AWS documenta esta comprobación de su huella:
+
+```bash
+openssl pkcs8 -in ~/.ssh/labsuser.pem -topk8 -nocrypt -outform DER | openssl sha1 -c
+```
+
+La salida es solo la huella; debe compararse con la de `describe-key-pairs`. La huella
+SHA-256 de `ssh-keygen -lf` usa otro cálculo y no se compara directamente con esa cadena.
 
 La consulta al registro usa `get-console-output` sin `--latest`. En la primera prueba,
 AWS CLI del laboratorio rechazó esa opción con `Unknown options: --latest`; la consulta
@@ -150,8 +172,65 @@ El ayudante está preparado para Amazon Linux 2023 en su modo SELinux predetermi
 para revisar una política compatible. Las consultas a AWS de este paso solo leen datos;
 la instalación ocurre por SSH sobre las máquinas creadas previamente.
 
-Esta etapa deja Kubernetes funcionando. El despliegue de la tienda en AWS se verifica
-por separado: tener los nodos `Ready` todavía no demuestra que la aplicación responda.
+La columna `ROLES <none>` del worker no indica un fallo: ese nodo quedó `Ready` y puede
+ejecutar pods. El servidor aparece como `control-plane`; también puede ejecutar cargas
+en esta topología inicial. Tener los nodos listos todavía no demuestra que la tienda
+responda: eso se verifica con el siguiente paso.
+
+## Desplegar y comprobar la tienda
+
+Desde la raíz del repositorio en la terminal del laboratorio:
+
+```bash
+python3 scripts/aws_deploy.py --key ~/sesion-actual.pem
+```
+
+El ayudante comparte las comprobaciones de cuenta, inventario e identidad SSH del
+bootstrap. Solo entrega al servidor una lista cerrada de manifiestos y scripts públicos;
+no copia `.env`, credenciales AWS, claves privadas ni estado de Terraform. El servidor
+confirma que el clúster contiene exactamente los nodos propios, listos y en la versión
+prevista, antes de operar en el namespace `tienda-cloud`.
+
+El recorrido es:
+
+1. Generar una vez las tres contraseñas de PostgreSQL y sus cuentas de aplicación.
+   Se guardan con permisos `0600` en `/var/lib/tienda-cloud/app/credentials.json` y se
+   aplican como Secrets. No son las contraseñas del `.env` de desarrollo.
+2. Aplicar PostgreSQL, su inicialización y el PVC; esperar que la DB esté lista.
+3. Ejecutar el Job de migraciones versionadas y esperar su finalización.
+4. Aplicar las dos réplicas de cada API y de la web, más el Ingress de Traefik. Las
+   restricciones de topología favorecen repartir cada aplicación entre los nodos.
+5. Consultar la web y los productos, crear un pedido ficticio y repetirlo con la misma
+   clave de idempotencia. Verificar el mismo pedido y un solo descuento de stock.
+
+Se usan las imágenes por digest de `deploy/releases/450f9e5.json`; no se reconstruyen
+en las EC2. El overlay `deploy/kubernetes/aws-lab` reutiliza la base y las mismas imágenes
+que el despliegue local. La prueba consume una unidad ficticia por ejecución. Los errores transitorios 502,
+503, 504 o de conexión se reintentan con un plazo acotado. Al repetir un POST conserva
+el cuerpo y la misma clave de idempotencia. Si la primera respuesta se perdió después
+de guardar el pedido, acepta su recuperación HTTP 200 y la registra como tal; no afirma
+haber observado un 201. Un error persistente hace fallar el chequeo.
+
+Una segunda ejecución conserva las credenciales y el PVC. Si encuentra datos previos
+sin el archivo propio de contraseñas, o credenciales distintas, se detiene para evitar
+reemplazarlas por otras. Solo retira el Job de migración anterior cuando pertenece al
+proyecto y ya no está activo. No elimina el volumen ni reinicializa la DB.
+
+Para consultar el estado o repetir únicamente el chequeo funcional:
+
+```bash
+python3 scripts/aws_deploy.py --key ~/sesion-actual.pem --action status
+python3 scripts/aws_deploy.py --key ~/sesion-actual.pem --action check
+```
+
+El resumen sin credenciales queda en `output/aws/deploy-summary.json`. La comprobación
+HTTP sale del servidor EC2 hacia el Service de la web dentro del clúster. No acredita
+acceso desde Internet. El Ingress usa HTTP en esta etapa y el Security Group sigue sin
+abrir los puertos web; el acceso desde nuestra computadora y TLS se incorporan aparte.
+
+PostgreSQL utiliza el almacenamiento local de K3s. El PVC conserva datos al recrear su
+pod sobre el mismo almacenamiento; no ofrece una base replicada, migración transparente
+entre nodos ni respaldo fuera de la sesión. El clúster tiene un solo control plane.
 
 ## Estado y sesiones
 
@@ -177,7 +256,7 @@ sin backend, validación y cinco planes simulados. Las pruebas verifican el tama
 conjunto inicial, uso de clave existente, cifrado, IMDSv2, reglas internas, opción de
 un nodo y rechazo de CIDR abierto, clave ausente y un número excesivo de workers.
 
-El arranque tiene además 29 pruebas aisladas:
+El arranque y el despliegue tienen además 47 pruebas aisladas:
 
 ```powershell
 & 'C:\Program Files\Git\bin\bash.exe' scripts/check-bootstrap.sh
@@ -185,9 +264,17 @@ El arranque tiene además 29 pruebas aisladas:
 
 Cubren compatibilidad con la consulta de consola del laboratorio, verificación de
 huellas, claves sustituidas o malformadas, inventarios ajenos,
-protección del token, descargas alteradas, espera de arranque y reejecución. Usan un
+protección del token, descargas alteradas, espera de arranque y reejecución. También
+verifican el paquete público, la conservación de contraseñas, la protección del PVC y
+el chequeo de pedido e idempotencia contra un servidor HTTP de prueba. Usan un
 contenedor sin red con solo los scripts montados en lectura. No conectan con AWS ni
-con un servidor SSH real. Ambas comprobaciones forman parte de `scripts/ci.sh check`.
+con un servidor SSH real. Estas comprobaciones forman parte de `scripts/ci.sh check`.
+
+Además se ejecutó el ayudante de despliegue contra un namespace temporal de kind,
+con las imágenes reales. Creó un pedido y comprobó su idempotencia. Un segundo
+despliegue conservó las credenciales, el mismo PVC, el pedido y el stock. El namespace
+temporal se retiró al terminar. La [evidencia de esa prueba local](../../docs/evidence/aws-deploy-local-check-2026-11-29.json)
+no se presenta como una ejecución en AWS.
 
 Los mocks sustituyen las respuestas del proveedor; no comprueban permisos ni cuotas
 reales de la cuenta. Esa información se revisa con el laboratorio activo.
@@ -198,8 +285,10 @@ reales de la cuenta. Esa información se revisa con el laboratorio activo.
 - [Credenciales y perfiles de AWS CLI](https://docs.aws.amazon.com/cli/latest/userguide/cli-configure-files.html).
 - [Claves EC2 y SSH](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-key-pairs.html).
 - [Requisitos de K3s](https://docs.k3s.io/installation/requirements).
-
 - [Tokens y validación de la CA de K3s](https://docs.k3s.io/cli/token).
 - [Opciones del servidor K3s](https://docs.k3s.io/cli/server).
 - [Salida de consola de EC2](https://docs.aws.amazon.com/cli/latest/reference/ec2/get-console-output.html).
 - [Modo SELinux predeterminado de Amazon Linux 2023](https://docs.aws.amazon.com/linux/al2023/ug/selinux-modes.html).
+
+- [Verificación de la huella de un par de claves EC2](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/verify-keys.html).
+- [Servicios de red e Ingress de K3s](https://docs.k3s.io/networking/networking-services).
