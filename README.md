@@ -307,7 +307,7 @@ simulados para comprobar la configuración sin credenciales ni recursos reales.
 La [guía de Terraform y K3s](infra/aws-lab/README.md) explica la preparación de la sesión,
 el plan y la instalación posterior de Kubernetes con `scripts/aws_k3s.py`. Ese ayudante
 comprueba la identidad SSH contra el registro de AWS y une los nodos por la red privada.
-Tiene 25 pruebas locales; el resultado de esas pruebas no se presenta como un clúster
+Tiene 29 pruebas locales; el resultado de esas pruebas no se presenta como un clúster
 real ya verificado. La evidencia de la aplicación de Terraform está en
 [el registro del primer entorno AWS](docs/evidence/aws-foundation-2026-11-29.json).
 

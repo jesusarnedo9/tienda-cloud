@@ -115,6 +115,11 @@ El ayudante usa `~/.ssh/labsuser.pem`. Si la clave tiene otro nombre, indicar su
 `--key /ruta/al/archivo.pem`; no copiar su contenido al código. El par de claves elegido
 en el plan debe corresponder a esa clave privada.
 
+La consulta al registro usa `get-console-output` sin `--latest`. En la primera prueba,
+AWS CLI del laboratorio rechazó esa opción con `Unknown options: --latest`; la consulta
+estándar sí respondió. El ayudante sigue comparando la huella del registro de arranque
+con la clave recibida por red antes de conectarse.
+
 El recorrido es el siguiente:
 
 1. Lee el inventario aplicado, confirma cuenta y región de la sesión y consulta las
@@ -172,13 +177,14 @@ sin backend, validación y cinco planes simulados. Las pruebas verifican el tama
 conjunto inicial, uso de clave existente, cifrado, IMDSv2, reglas internas, opción de
 un nodo y rechazo de CIDR abierto, clave ausente y un número excesivo de workers.
 
-El arranque tiene además 25 pruebas aisladas:
+El arranque tiene además 29 pruebas aisladas:
 
 ```powershell
 & 'C:\Program Files\Git\bin\bash.exe' scripts/check-bootstrap.sh
 ```
 
-Cubren verificación de huellas, claves sustituidas o malformadas, inventarios ajenos,
+Cubren compatibilidad con la consulta de consola del laboratorio, verificación de
+huellas, claves sustituidas o malformadas, inventarios ajenos,
 protección del token, descargas alteradas, espera de arranque y reejecución. Usan un
 contenedor sin red con solo los scripts montados en lectura. No conectan con AWS ni
 con un servidor SSH real. Ambas comprobaciones forman parte de `scripts/ci.sh check`.

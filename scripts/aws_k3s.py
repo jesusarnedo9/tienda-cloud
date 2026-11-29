@@ -61,6 +61,27 @@ def secure_join_token(token):
     return token
 
 
+def aws_error_detail(stderr, returncode):
+    # Se reconocen causas conocidas sin volcar cuerpos de respuesta ni credenciales.
+    match = re.search(r'An error occurred \(([A-Za-z0-9_.-]+)\)', stderr)
+    if match:
+        return match.group(1) + '. Revisa la sesion o los permisos de esa operacion'
+    if re.search(r'Unknown (?:options|arguments):.*--latest', stderr, re.IGNORECASE):
+        return 'la version de AWS CLI no reconoce --latest'
+    if 'Unable to locate credentials' in stderr:
+        return 'AWS CLI no encontro credenciales para la sesion'
+    if 'Could not connect to the endpoint URL' in stderr:
+        return 'no se pudo conectar al endpoint de AWS'
+    if 'SSL validation failed' in stderr or 'CERTIFICATE_VERIFY_FAILED' in stderr:
+        return 'fallo la validacion del certificado HTTPS de AWS'
+    if 'Could not connect to proxy URL' in stderr:
+        return 'no se pudo conectar al proxy configurado'
+    if 'codec can' in stderr and 'decode' in stderr:
+        return 'AWS CLI no pudo decodificar la respuesta de consola'
+    return ('codigo ' + str(returncode) + '. El motivo no se pudo clasificar; '
+            'ejecuta la misma consulta directamente para ver el error original (sin --debug)')
+
+
 def aws_read(region, service, operation, *arguments):
     if (service, operation) not in READ_ACTIONS:
         raise ValueError('Este bootstrap no permite crear ni borrar recursos mediante AWS CLI.')
@@ -68,9 +89,7 @@ def aws_read(region, service, operation, *arguments):
                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True,
                             env=dict(os.environ, AWS_PAGER=''), timeout=90)
     if result.returncode:
-        match = re.search(r'An error occurred \(([^)]+)\)', result.stderr)
-        detail = match.group(1) if match else 'codigo ' + str(result.returncode)
-        raise RuntimeError('AWS ' + operation + ' fallo: ' + detail + '. Revisa la sesion o los permisos.')
+        raise RuntimeError('AWS ' + operation + ' fallo: ' + aws_error_detail(result.stderr, result.returncode) + '.')
     return json.loads(result.stdout)
 
 
@@ -119,7 +138,8 @@ def validate_inventory(inventory, descriptions):
 
 def pinned_host_key(region, node):
     for attempt in range(30):
-        log = aws_read(region, 'ec2', 'get-console-output', '--instance-id', node['instance_id'], '--latest')
+        # La consulta estandar conserva el registro de arranque y funciona con AWS CLI del lab.
+        log = aws_read(region, 'ec2', 'get-console-output', '--instance-id', node['instance_id'])
         try:
             expected = console_fingerprint(log.get('Output'))
         except ValueError:

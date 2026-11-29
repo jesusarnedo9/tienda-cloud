@@ -61,6 +61,31 @@ class IdentityTests(unittest.TestCase):
         result = bootstrap.verified_keyscan('# comment\n198.51.100.10 ssh-ed25519 ' + PUBLIC, FINGERPRINT)
         self.assertEqual(result, 'ssh-ed25519 ' + PUBLIC)
 
+    def test_pins_host_identity_with_the_lab_cli_without_latest(self):
+        inventory, descriptions = fixture()
+        server = bootstrap.validate_inventory(inventory, descriptions)[0]
+        console = {'InstanceId': server['instance_id'],
+                   'Output': '256 ' + FINGERPRINT + ' root@server (ED25519)\n'}
+        commands = []
+
+        def legacy_cli(command, **kwargs):
+            commands.append(command)
+            if command[0] == 'aws':
+                if '--latest' in command:
+                    return subprocess.CompletedProcess(command, 255, '', 'Unknown options: --latest')
+                return subprocess.CompletedProcess(command, 0, json.dumps(console), '')
+            if command[0] == 'ssh-keyscan':
+                return subprocess.CompletedProcess(command, 0, server['public_ip'] + ' ssh-ed25519 ' + PUBLIC, '')
+            raise AssertionError('No debe abrir una conexion SSH antes de verificar la identidad.')
+
+        with mock.patch.object(bootstrap.subprocess, 'run', side_effect=legacy_cli):
+            material, fingerprint = bootstrap.pinned_host_key('us-east-1', server)
+        self.assertEqual(fingerprint, FINGERPRINT)
+        self.assertEqual(material, 'ssh-ed25519 ' + PUBLIC)
+        self.assertEqual(len(commands), 2)
+        self.assertIn('get-console-output', commands[0])
+        self.assertIn(server['instance_id'], commands[0])
+
     def test_rejects_substituted_host_key(self):
         with self.assertRaisesRegex(ValueError, 'no coincide'):
             bootstrap.verified_keyscan('host ssh-ed25519 ' + PUBLIC, 'SHA256:' + 'z' * 43)
@@ -107,6 +132,31 @@ class IdentityTests(unittest.TestCase):
             bootstrap.aws_read('us-east-1', 'sts', 'get-caller-identity')
         self.assertIn('ExpiredToken', str(error.exception))
         self.assertNotIn('do not print this secret', str(error.exception))
+
+
+    def test_diagnoses_unknown_latest_without_echoing_other_stderr(self):
+        detail = bootstrap.aws_error_detail('Unknown options: --latest; confidential text', 255)
+        self.assertIn('no reconoce --latest', detail)
+        self.assertNotIn('confidential', detail)
+
+    def test_unknown_error_requests_a_diagnostic_instead_of_claiming_permissions(self):
+        detail = bootstrap.aws_error_detail('unknown internal failure with confidential body', 255)
+        self.assertIn('codigo 255', detail)
+        self.assertIn('sin --debug', detail)
+        self.assertNotIn('confidential', detail)
+        self.assertNotIn('permisos', detail)
+
+    def test_safe_diagnostics_for_transport_and_credentials(self):
+        examples = [('Unable to locate credentials: confidential', 'credenciales'),
+                    ('Could not connect to the endpoint URL: confidential', 'endpoint'),
+                    ('SSL validation failed: confidential', 'certificado HTTPS'),
+                    ('Could not connect to proxy URL: confidential', 'proxy'),
+                    ("'utf-8' codec can't decode byte 0xff: confidential", 'decodificar')]
+        for stderr, expected in examples:
+            with self.subTest(expected=expected):
+                detail = bootstrap.aws_error_detail(stderr, 255)
+                self.assertIn(expected, detail)
+                self.assertNotIn('confidential', detail)
 
 
 class InventoryTests(unittest.TestCase):
