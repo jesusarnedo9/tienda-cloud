@@ -246,17 +246,26 @@ def validate_cluster(payload):
         if node['status']['nodeInfo']['kubeletVersion'] != payload['k3s']['version'] or not any(
                 condition['type'] == 'Ready' and condition['status'] == 'True' for condition in node['status']['conditions']):
             raise RuntimeError('Hay un nodo que no esta Ready o no corresponde a la version fijada.')
+    if payload.get('action') in ('deploy', 'check'):
+        document = json.loads(kube(['get', 'endpointslices', '-n', 'default',
+            '-l', 'kubernetes.io/service-name=kubernetes', '-o', 'json'], capture=True))
+        addresses = {address for item in document.get('items', [])
+                     for endpoint in item.get('endpoints', []) for address in endpoint.get('addresses', [])}
+        if addresses != {payload['nodes'][0]['private_ip']}:
+            raise RuntimeError('La API interna no anuncia la IP privada del servidor. Ejecuta primero aws_k3s.py actualizado.')
     return nodes
 
 
 def storage_diagnostics():
     queries = [
+        ['get', 'endpointslices', '-n', 'default', '-l', 'kubernetes.io/service-name=kubernetes', '-o', 'wide'],
         ['get', 'storageclass', '-o', 'wide'],
         ['get', 'pods', '-n', 'kube-system', '-o', 'wide'],
         ['get', 'pvc', '-o', 'wide'],
         ['get', 'events', '--sort-by=.lastTimestamp'],
         ['get', 'events', '-n', 'kube-system', '--sort-by=.lastTimestamp'],
         ['logs', 'deployment/local-path-provisioner', '-n', 'kube-system', '--tail=50', '--pod-running-timeout=5s'],
+        ['logs', 'deployment/local-path-provisioner', '-n', 'kube-system', '--previous', '--tail=50', '--pod-running-timeout=5s'],
     ]
     for query in queries:
         print('\nDiagnostico: ' + ' '.join(query), flush=True)

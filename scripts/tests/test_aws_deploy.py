@@ -153,6 +153,28 @@ class SecretTests(unittest.TestCase):
             self.assertFalse(any(call.args[0][0] == 'delete' for call in kube.call_args_list))
 
 
+class ApiEndpointTests(unittest.TestCase):
+    def test_ready_nodes_do_not_allow_a_public_internal_api_endpoint(self):
+        version = 'v1.36.6+k3s1'
+        payload = {'action': 'deploy', 'k3s': {'version': version},
+                   'nodes': [{'name': 'server', 'private_ip': '10.80.10.10'}]}
+        nodes = {'items': [{'metadata': {'name': 'server'}, 'status': {
+            'nodeInfo': {'kubeletVersion': version}, 'conditions': [{'type': 'Ready', 'status': 'True'}]}}]}
+        owner = mock.Mock()
+        owner.read_text.return_value = json.dumps({'version': version, 'role': 'server'})
+        for address in ('198.51.100.10', '10.80.10.10'):
+            endpoints = {'items': [{'endpoints': [{'addresses': [address]}]}]}
+            def query(arguments, **kwargs):
+                return json.dumps(nodes if arguments[1] == 'nodes' else endpoints)
+            with self.subTest(address=address), mock.patch.object(deploy, 'Path', return_value=owner), \
+                 mock.patch.object(deploy.os, 'geteuid', return_value=0), mock.patch.object(deploy, 'kube', side_effect=query):
+                if address != '10.80.10.10':
+                    with self.assertRaisesRegex(RuntimeError, 'IP privada'):
+                        deploy.validate_cluster(payload)
+                else:
+                    self.assertEqual(deploy.validate_cluster(payload), nodes['items'])
+
+
 class DiagnosticTests(unittest.TestCase):
     def test_storage_diagnostic_only_reads_and_survives_unavailable_logs(self):
         def query(arguments, **kwargs):
@@ -161,7 +183,7 @@ class DiagnosticTests(unittest.TestCase):
             return 'public status'
         with mock.patch.object(deploy, 'kube', side_effect=query) as kube, mock.patch('builtins.print'):
             deploy.storage_diagnostics()
-        self.assertEqual(kube.call_count, 6)
+        self.assertEqual(kube.call_count, 8)
         self.assertTrue(all(call.args[0][0] in ('get', 'logs') for call in kube.call_args_list))
         self.assertTrue(all(call.kwargs['capture'] for call in kube.call_args_list))
 

@@ -157,6 +157,24 @@ El recorrido es el siguiente:
 5. Espera que los nodos estén `Ready`, muestra su estado y guarda un resumen sin
    credenciales en `output/aws/k3s-status.json`.
 
+La API anuncia explícitamente la IP privada del servidor con `advertise-address`.
+Esto es importante aunque cada nodo también tenga `node-external-ip`: el valor por
+defecto de K3s puede preferir esa IP externa para el endpoint del Service `kubernetes`.
+Las reglas que referencian grupos de seguridad permiten el tráfico entre IP privadas.
+El bootstrap comprueba el EndpointSlice de la API antes de dar esa configuración por
+válida, y el despliegue comprueba lo mismo antes de esperar la base de datos.
+
+Si el servidor ya estaba instalado con la configuración anterior, volver a ejecutar:
+
+```bash
+python3 scripts/aws_k3s.py --key ~/sesion-actual.pem
+```
+
+El ayudante actualiza su configuración, reinicia K3s en el servidor y verifica la IP
+interna. En esa corrección reinicia también el Deployment de `local-path-provisioner`
+para que pueda volver a conectar sin esperar el backoff anterior. Conserva el token,
+la CA, los discos y las credenciales de PostgreSQL. No vuelve a crear las EC2.
+
 El token se conserva en archivos con permisos `0600` en los nodos; no va en argumentos
 del proceso, logs, Git, `user-data` ni estado de Terraform. El kubeconfig administrativo
 queda en el servidor con permisos `0600`. El servidor habilita el cifrado de Secrets
@@ -224,8 +242,8 @@ python3 scripts/aws_deploy.py --key ~/sesion-actual.pem --action check
 python3 scripts/aws_deploy.py --key ~/sesion-actual.pem --action diagnose
 ```
 
-`diagnose` consulta las StorageClasses, los pods del sistema, los PVC y sus eventos,
-además de los logs recientes de `local-path-provisioner`. No aplica recursos ni borra
+`diagnose` consulta el endpoint de la API, las StorageClasses, los pods del sistema,
+los PVC y sus eventos, además de los logs actuales y anteriores de `local-path-provisioner`. No aplica recursos ni borra
 el volumen. Sirve para investigar un PVC en `Pending` antes de volver a desplegar.
 
 El resumen sin credenciales queda en `output/aws/deploy-summary.json`. La comprobación
@@ -261,7 +279,7 @@ sin backend, validación y cinco planes simulados. Las pruebas verifican el tama
 conjunto inicial, uso de clave existente, cifrado, IMDSv2, reglas internas, opción de
 un nodo y rechazo de CIDR abierto, clave ausente y un número excesivo de workers.
 
-El arranque y el despliegue tienen además 49 pruebas aisladas:
+El arranque y el despliegue tienen además 53 pruebas aisladas:
 
 ```powershell
 & 'C:\Program Files\Git\bin\bash.exe' scripts/check-bootstrap.sh

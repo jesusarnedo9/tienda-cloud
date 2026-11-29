@@ -197,6 +197,8 @@ class RemoteConfigTests(unittest.TestCase):
 
     def test_server_enables_secret_encryption_and_private_admin_config(self):
         config = node.node_config({'role': 'server', 'node': self.nodes[0]})
+        self.assertEqual(config['advertise-address'], self.nodes[0]['private_ip'])
+        self.assertNotEqual(config['advertise-address'], self.nodes[0]['public_ip'])
         self.assertTrue(config['secrets-encryption'])
         self.assertEqual(config['write-kubeconfig-mode'], '0600')
         self.assertEqual(config['agent-token-file'], '/etc/rancher/k3s/agent-bootstrap-token')
@@ -226,6 +228,22 @@ class RemoteConfigTests(unittest.TestCase):
         with mock.patch.object(node.subprocess, 'run', side_effect=responses) as run, mock.patch.object(node.time, 'sleep'):
             node.wait_server_ready('server')
         self.assertEqual(run.call_count, 2)
+
+    def test_waits_until_api_service_uses_the_private_address(self):
+        def response(address):
+            return subprocess.CompletedProcess([], 0, json.dumps({'items': [{'endpoints': [{'addresses': [address]}]}]}).encode())
+        with mock.patch.object(node.subprocess, 'run', side_effect=[response('198.51.100.10'), response('10.80.10.10')]) as run, \
+             mock.patch.object(node.time, 'sleep'), mock.patch('builtins.print'):
+            node.wait_private_api_address('10.80.10.10')
+        self.assertEqual(run.call_count, 2)
+        self.assertIn('endpointslices', run.call_args.args[0])
+
+    def test_public_api_address_cannot_pass_as_private_service_endpoint(self):
+        public = json.dumps({'items': [{'endpoints': [{'addresses': ['198.51.100.10']}]}]}).encode()
+        with mock.patch.object(node.subprocess, 'run', return_value=subprocess.CompletedProcess([], 0, public)), \
+             mock.patch.object(node.time, 'monotonic', side_effect=[0, 0, 100]), mock.patch.object(node.time, 'sleep'):
+            with self.assertRaisesRegex(RuntimeError, 'IP privada esperada'):
+                node.wait_private_api_address('10.80.10.10')
 
     def test_ready_wait_has_deadline(self):
         with mock.patch.object(node.time, 'monotonic', side_effect=[0, 241]):
@@ -268,7 +286,7 @@ class RepeatabilityTests(unittest.TestCase):
             return subprocess.CompletedProcess(command, 0)
 
         with mock.patch.object(node, 'validate_platform'), mock.patch.object(node, 'download_verified', side_effect=download), \
-             mock.patch.object(node.subprocess, 'run', side_effect=run), mock.patch.object(node, 'wait_server_ready'), \
+             mock.patch.object(node.subprocess, 'run', side_effect=run), mock.patch.object(node, 'wait_server_ready'), mock.patch.object(node, 'wait_private_api_address'), \
              mock.patch.object(node.os, 'umask'), mock.patch.object(node.sys, 'stdin', io.StringIO(json.dumps(payload))), \
              mock.patch('builtins.print'):
             node.main()
@@ -292,6 +310,25 @@ class RepeatabilityTests(unittest.TestCase):
         self.run_node('agent', updated)
         self.assertTrue(any(command[:2] == ['systemctl', 'restart'] for command in self.calls))
         self.assertEqual((node.CONFIG.parent / 'join-token').read_text().strip(), updated)
+
+    def test_fixes_owned_server_api_address_without_changing_token_or_binary(self):
+        self.run_node('server')
+        config = json.loads(node.CONFIG.read_text())
+        del config['advertise-address']
+        node.CONFIG.write_text(json.dumps(config))
+        token = (node.CONFIG.parent / 'agent-bootstrap-token').read_bytes()
+        binary = node.BINARY.read_bytes()
+        self.calls.clear()
+        self.run_node('server')
+        self.assertEqual(json.loads(node.CONFIG.read_text())['advertise-address'], self.nodes[0]['private_ip'])
+        self.assertEqual((node.CONFIG.parent / 'agent-bootstrap-token').read_bytes(), token)
+        self.assertEqual(node.BINARY.read_bytes(), binary)
+        self.assertTrue(any(command[:2] == ['systemctl', 'restart'] for command in self.calls))
+        self.assertTrue(any('deployment/local-path-provisioner' in command for command in self.calls))
+        self.calls.clear()
+        self.run_node('server')
+        self.assertFalse(any(command[:2] == ['systemctl', 'restart'] for command in self.calls))
+        self.assertFalse(any('deployment/local-path-provisioner' in command for command in self.calls))
 
     def test_does_not_overwrite_unowned_configuration(self):
         node.CONFIG.parent.mkdir(parents=True)

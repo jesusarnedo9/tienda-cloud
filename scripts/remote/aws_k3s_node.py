@@ -22,7 +22,8 @@ def node_config(payload):
         'node-external-ip': node['public_ip'], 'prefer-bundled-bin': True,
     }
     if payload['role'] == 'server':
-        config.update({'tls-san': [node['public_ip']], 'write-kubeconfig-mode': '0600',
+        config.update({'advertise-address': node['private_ip'],
+                       'tls-san': [node['public_ip']], 'write-kubeconfig-mode': '0600',
                        'secrets-encryption': True, 'agent-token-file': '/etc/rancher/k3s/agent-bootstrap-token'})
     elif payload['role'] == 'agent':
         config.update({'server': 'https://' + payload['server_private_ip'] + ':6443',
@@ -81,6 +82,23 @@ def wait_server_ready(name, timeout=240):
     raise RuntimeError('El servidor K3s no llego a Ready dentro del tiempo esperado.')
 
 
+def wait_private_api_address(expected, timeout=90):
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        result = subprocess.run([str(BINARY), 'kubectl', 'get', 'endpointslices', '-n', 'default',
+                                 '-l', 'kubernetes.io/service-name=kubernetes', '-o', 'json'],
+                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=15)
+        if result.returncode == 0:
+            document = json.loads(result.stdout)
+            addresses = {address for item in document.get('items', [])
+                         for endpoint in item.get('endpoints', []) for address in endpoint.get('addresses', [])}
+            if addresses == {expected}:
+                print('API interna anunciada por la IP privada: ' + expected, flush=True)
+                return
+        time.sleep(2)
+    raise RuntimeError('La API interna no anuncio la IP privada esperada dentro del tiempo previsto.')
+
+
 def validate_platform():
     if os.geteuid() != 0 or not Path('/var/lib/tienda-cloud-infra-ready').is_file():
         raise RuntimeError('Este instalador requiere root y una instancia preparada por nuestra infraestructura.')
@@ -128,6 +146,8 @@ def main():
         private_write(token_file, token + '\n')
     active = subprocess.run(['systemctl', 'is-active', '--quiet', service]).returncode == 0
     if old == desired and active and not token_changed:
+        if role == 'server':
+            wait_private_api_address(payload['node']['private_ip'])
         print('Nodo ya configurado: ' + payload['node']['name'], flush=True)
         return
     private_write(CONFIG, json.dumps(desired, indent=2) + '\n')
@@ -146,6 +166,11 @@ def main():
     subprocess.run(['systemctl', 'restart', service], check=True, timeout=300)
     if role == 'server':
         wait_server_ready(payload['node']['name'])
+        wait_private_api_address(payload['node']['private_ip'])
+        if old is not None and old.get('advertise-address') != desired['advertise-address']:
+            # Libera el backoff del controlador que no podia alcanzar la API anterior.
+            subprocess.run([str(BINARY), 'kubectl', 'rollout', 'restart',
+                            'deployment/local-path-provisioner', '-n', 'kube-system'], check=True, timeout=60)
     print('K3s configurado: ' + payload['node']['name'], flush=True)
 
 if __name__ == '__main__':
