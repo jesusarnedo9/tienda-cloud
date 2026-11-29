@@ -39,6 +39,11 @@ address=str(ipaddress.IPv4Address(address.strip()))
 out=Path(root)/'output/aws'
 out.mkdir(parents=True,exist_ok=True)
 values={'expected_account_id':account,'admin_cidrs':[address+'/32'],'existing_key_pair_name':key,'region':region}
+previous=out/'session.tfvars.json'
+if previous.exists():
+    saved=json.loads(previous.read_text())
+    if saved.get('expected_account_id')==account:
+        values['web_cidrs']=saved.get('web_cidrs',[])
 (out/'session.tfvars.json').write_text(json.dumps(values,indent=2)+'\n',encoding='utf-8')
 (out/'state'/account).mkdir(parents=True,exist_ok=True)
 print('Parametros locales preparados para la cuenta y la IP de salida de esta terminal.')

@@ -1,7 +1,7 @@
 # Base de Terraform para el laboratorio
 
 Esta configuración define la red y las máquinas de Tienda Cloud. Se validó con
-Terraform 1.17.2, el proveedor AWS 6.74.0 y cinco pruebas con `mock_provider`.
+Terraform 1.17.2, el proveedor AWS 6.74.0 y ocho pruebas con `mock_provider`.
 El 29 de noviembre de 2026 se aplicó en AWS Academy: **16 recursos creados, ninguno
 modificado ni eliminado**, según la salida compartida por el operador. El inventario
 contiene un servidor y un worker. La evidencia de ese paso está en
@@ -10,7 +10,9 @@ contiene un servidor y un worker. La evidencia de ese paso está en
 K3s también se instaló y se comprobó en esa sesión: el servidor y el worker quedaron
 `Ready` con `v1.36.6+k3s1`. La [evidencia del clúster](../../docs/evidence/aws-k3s-2026-11-29.json)
 registra la salida compartida por el operador. El despliegue de la aplicación se
-comprueba por separado; las pruebas locales del ayudante no sustituyen esa ejecución.
+comprobó después en esa misma sesión: el operador confirmó el PVC `Bound`, la migración
+`Complete` y el mensaje final de despliegue y chequeo correcto. La [evidencia de AWS](../../docs/evidence/aws-deploy-2026-11-29.json)
+registra el alcance de esa comprobación; el acceso desde Internet se verifica aparte.
 
 ## Qué define
 
@@ -248,8 +250,39 @@ el volumen. Sirve para investigar un PVC en `Pending` antes de volver a desplega
 
 El resumen sin credenciales queda en `output/aws/deploy-summary.json`. La comprobación
 HTTP sale del servidor EC2 hacia el Service de la web dentro del clúster. No acredita
-acceso desde Internet. El Ingress usa HTTP en esta etapa y el Security Group sigue sin
-abrir los puertos web; el acceso desde nuestra computadora y TLS se incorporan aparte.
+acceso desde Internet. El Ingress usa HTTP en esta etapa y la web está cerrada desde
+Internet cuando `web_cidrs` está vacío.
+
+## Acceder desde nuestra computadora
+
+Obtener la IP pública en PowerShell:
+
+```powershell
+Invoke-RestMethod https://checkip.amazonaws.com
+```
+
+En el laboratorio, reemplazar `IP_PUBLICA_PC` por esa IPv4:
+
+```bash
+python3 scripts/aws_web.py IP_PUBLICA_PC --apply
+```
+
+El ayudante conserva las variables de la sesión, agrega la IP como `/32` y genera un
+plan. Antes de aplicarlo comprueba que solo cambien reglas HTTP del grupo del servidor:
+se detiene si el plan modifica instancias, discos, red u otros recursos. Sin `--apply`
+solo prepara el plan. El resultado esperado para el primer acceso es una regla nueva,
+sin cambios ni eliminaciones de instancias.
+
+La regla habilita TCP 80 desde esa IP únicamente. El servidor sigue usando sus reglas
+existentes para SSH y la API; no se amplía ese acceso al autorizar la web. El ayudante
+muestra la dirección `http://IP_DEL_SERVIDOR/`. El Ingress puede anunciar ambas IP de los
+nodos, pero esta regla solo habilita la del servidor.
+
+La demo utiliza HTTP y datos ficticios; todavía no ofrece autenticación ni TLS para
+este acceso. Las contraseñas de PostgreSQL permanecen internas. Si cambia nuestra IP,
+volver a ejecutar el ayudante con la nueva; sustituye la regla anterior. El parámetro
+`web_cidrs` queda guardado solo en el archivo local de la sesión y se conserva al volver
+a planificar esa misma cuenta con `aws-lab-plan.sh`.
 
 PostgreSQL utiliza el almacenamiento local de K3s. El PVC conserva datos al recrear su
 pod sobre el mismo almacenamiento; no ofrece una base replicada, migración transparente
@@ -275,11 +308,12 @@ no se asume que los recursos ni los archivos persistan entre sesiones.
 
 La comprobación usa la imagen de Terraform fijada por digest y monta solamente la
 configuración y su caché. No monta credenciales de AWS. Ejecuta formato, inicialización
-sin backend, validación y cinco planes simulados. Las pruebas verifican el tamaño del
+sin backend, validación y ocho planes simulados. Las pruebas verifican el tamaño del
 conjunto inicial, uso de clave existente, cifrado, IMDSv2, reglas internas, opción de
-un nodo y rechazo de CIDR abierto, clave ausente y un número excesivo de workers.
+un nodo y rechazo de CIDR abierto, clave ausente y un número excesivo de workers. También comprueban que la web esté cerrada por defecto,
+que la regla opcional use HTTP y /32 y que se rechace el acceso web abierto a Internet.
 
-El arranque y el despliegue tienen además 53 pruebas aisladas:
+Los ayudantes de AWS tienen además 59 pruebas aisladas:
 
 ```powershell
 & 'C:\Program Files\Git\bin\bash.exe' scripts/check-bootstrap.sh
@@ -289,7 +323,8 @@ Cubren compatibilidad con la consulta de consola del laboratorio, verificación 
 huellas, claves sustituidas o malformadas, inventarios ajenos,
 protección del token, descargas alteradas, espera de arranque y reejecución. También
 verifican el paquete público, la conservación de contraseñas, la protección del PVC y
-el chequeo de pedido e idempotencia contra un servidor HTTP de prueba. Usan un
+el chequeo de pedido e idempotencia contra un servidor HTTP de prueba. El guard del
+plan web rechaza cambios ajenos a esa regla antes de ejecutar un apply. Usan un
 contenedor sin red con solo los scripts montados en lectura. No conectan con AWS ni
 con un servidor SSH real. Estas comprobaciones forman parte de `scripts/ci.sh check`.
 

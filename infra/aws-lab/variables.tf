@@ -28,6 +28,18 @@ variable "admin_cidrs" {
   }
 }
 
+variable "web_cidrs" {
+  description = "IP autorizadas para la demo HTTP, cada una con /32. Vacio mantiene la web cerrada desde Internet."
+  type        = set(string)
+  default     = []
+  validation {
+    condition = length(var.web_cidrs) <= 3 && alltrue([
+      for cidr in var.web_cidrs : can(cidrnetmask(cidr)) && endswith(cidr, "/32")
+    ])
+    error_message = "El acceso web admite hasta tres direcciones IPv4 /32; no se permite 0.0.0.0/0."
+  }
+}
+
 variable "existing_key_pair_name" {
   description = "Par de claves EC2 ya disponible en el laboratorio, si se usa uno existente."
   type        = string

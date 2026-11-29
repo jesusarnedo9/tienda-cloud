@@ -63,3 +63,32 @@ run "reject_oversized_cluster" {
   variables { worker_count = 10 }
   expect_failures = [var.worker_count]
 }
+
+run "web_closed_by_default" {
+  command = plan
+  assert {
+    condition     = length(aws_vpc_security_group_ingress_rule.web) == 0
+    error_message = "La demo web no debe habilitarse por defecto."
+  }
+}
+
+run "restricted_web_rule" {
+  command = plan
+  variables { web_cidrs = ["192.0.2.20/32"] }
+  assert {
+    condition = (
+      length(aws_vpc_security_group_ingress_rule.web) == 1 &&
+      aws_vpc_security_group_ingress_rule.web["192.0.2.20/32"].cidr_ipv4 == "192.0.2.20/32" &&
+      aws_vpc_security_group_ingress_rule.web["192.0.2.20/32"].from_port == 80 &&
+      aws_vpc_security_group_ingress_rule.web["192.0.2.20/32"].to_port == 80 &&
+      aws_vpc_security_group_ingress_rule.web["192.0.2.20/32"].ip_protocol == "tcp"
+    )
+    error_message = "La demo web debe limitarse a HTTP desde la IP indicada."
+  }
+}
+
+run "reject_open_web" {
+  command = plan
+  variables { web_cidrs = ["0.0.0.0/0"] }
+  expect_failures = [var.web_cidrs]
+}

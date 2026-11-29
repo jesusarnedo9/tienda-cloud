@@ -2,13 +2,14 @@
 
 Tienda de accesorios de tecnología desarrollada para aprender el recorrido completo:
 aplicación, contenedores, pruebas y despliegue. Hoy funcionan el catálogo, el carrito
-y la creación de pedidos de prueba en el entorno local.
+y la creación de pedidos de prueba en local y en una primera sesión de AWS Academy.
 
 Incluye un workflow de GitHub Actions con pruebas, escaneo de imágenes y publicación
 en GHCR. También tiene un despliegue local en Kubernetes, con réplicas, migraciones y
 almacenamiento persistente. Terraform ya creó la red y dos instancias en AWS Academy,
-y ambos nodos quedaron listos con K3s. El despliegue de la tienda en ese clúster,
-GitOps, observabilidad y entregas progresivas son los siguientes hitos.
+y ambos nodos quedaron listos con K3s. La tienda pasó su primer despliegue y chequeo
+de pedido dentro de AWS. GitOps, observabilidad y entregas progresivas son los
+siguientes hitos.
 
 ## Qué funciona
 
@@ -301,7 +302,7 @@ esto evita lecturas muy lentas de archivos comprimidos desde Windows.
 ## Infraestructura del laboratorio
 
 `infra/aws-lab` define la red y los nodos EC2. El primer `apply` en AWS Academy creó
-16 recursos: la base incluye un servidor y un worker. También hay cinco planes
+16 recursos: la base incluye un servidor y un worker. También hay ocho planes
 simulados para comprobar la configuración sin credenciales ni recursos reales.
 
 La [guía de Terraform y K3s](infra/aws-lab/README.md) explica la preparación de la sesión,
@@ -313,9 +314,10 @@ y [los dos nodos listos](docs/evidence/aws-k3s-2026-11-29.json), según las sali
 
 `scripts/aws_deploy.py` prepara la DB, ejecuta las migraciones y despliega las mismas
 imágenes verificadas, con dos réplicas por aplicación. Comprueba un pedido por HTTP y
-su idempotencia dentro del clúster. El conjunto de ayudantes tiene 53 pruebas locales;
-esos resultados no se presentan como evidencia de un despliegue ya probado en AWS.
-El acceso web desde Internet se configura por separado. El ayudante de despliegue se
+su idempotencia dentro del clúster. El operador confirmó el despliegue exitoso, el PVC
+`Bound` y la migración `Complete`; quedó registrado en la [evidencia de AWS](docs/evidence/aws-deploy-2026-11-29.json).
+El conjunto de ayudantes tiene 59 pruebas locales, además de ocho planes simulados.
+El acceso web se habilita por separado con `scripts/aws_web.py`, solo para una IP /32. El ayudante de despliegue se
 probó contra un namespace temporal del clúster local: conservó credenciales, PVC,
 pedido y stock al ejecutarlo otra vez. [Registro de esa prueba local](docs/evidence/aws-deploy-local-check-2026-11-29.json).
 
@@ -343,6 +345,7 @@ pedido y stock al ejecutarlo otra vez. [Registro de esa prueba local](docs/evide
 | `scripts/remote/aws_k3s_node.py` | Configura cada nodo, valida descargas y conserva los tokens fuera de Terraform. |
 | `scripts/aws_deploy.py` | Despliega y consulta la tienda usando el inventario y SSH verificados. |
 | `scripts/remote/aws_deploy_node.py` | Conserva credenciales, ordena el despliegue y comprueba el pedido dentro del clúster. |
+| `scripts/aws_web.py` | Prepara el acceso HTTP por /32 y rechaza planes que modifiquen otros recursos. |
 | `scripts/check-bootstrap.sh` | Prueba los ayudantes de AWS sin acceso a Internet ni credenciales. |
 | `scripts/check-terraform.sh` | Valida Terraform con mocks, sin acceso a AWS. |
 | `compose.yaml` | Servicios, dependencias, volumen, puertos y perfil de pruebas. |
@@ -377,6 +380,6 @@ código, usar `docker compose up --build -d --wait`.
 ## Siguientes hitos
 
 - Incorporar análisis estático de código y ampliar los controles de seguridad.
-- Verificar la tienda en AWS y preparar el acceso desde nuestra computadora.
+- Verificar el acceso desde nuestra computadora e incorporar TLS con una configuración reproducible.
 - Agregar GitOps, métricas y una estrategia de despliegue progresivo.
 - Incorporar control de acceso antes de permitir uso público con datos de usuarios.

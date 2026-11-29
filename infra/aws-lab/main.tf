@@ -106,6 +106,16 @@ resource "aws_vpc_security_group_ingress_rule" "api_admin" {
   description       = "API Kubernetes desde una IP autorizada."
 }
 
+resource "aws_vpc_security_group_ingress_rule" "web" {
+  for_each          = var.web_cidrs
+  security_group_id = aws_security_group.server.id
+  ip_protocol       = "tcp"
+  from_port         = 80
+  to_port           = 80
+  cidr_ipv4         = each.value
+  description       = "Demo HTTP desde una IP autorizada."
+}
+
 resource "aws_vpc_security_group_ingress_rule" "api_nodes" {
   security_group_id            = aws_security_group.server.id
   referenced_security_group_id = aws_security_group.nodes.id
