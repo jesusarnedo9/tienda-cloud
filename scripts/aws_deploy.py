@@ -18,7 +18,7 @@ def public_bundle(root):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--key', default=str(Path.home() / '.ssh/labsuser.pem'))
-    parser.add_argument('--action', choices=('deploy', 'check', 'status'), default='deploy')
+    parser.add_argument('--action', choices=('deploy', 'check', 'status', 'diagnose'), default='deploy')
     args = parser.parse_args()
     connection = connection_context(args.key)
     release = json.loads((ROOT / 'deploy/releases/450f9e5.json').read_text())
@@ -31,7 +31,7 @@ def main():
     command = 'sudo -n python3 -c ' + shlex.quote(code)
     server = connection['nodes'][0]
     remote_call(server, connection['key'], connection['hosts'], command, payload, timeout=1200)
-    if args.action != 'status':
+    if args.action in ('deploy', 'check'):
         summary = json.loads(remote_call(server, connection['key'], connection['hosts'],
             'sudo -n cat /var/lib/tienda-cloud/app/deploy-summary.json', capture=True, timeout=30))
         destination = connection['state'] / 'deploy-summary.json'

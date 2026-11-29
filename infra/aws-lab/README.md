@@ -221,7 +221,12 @@ Para consultar el estado o repetir únicamente el chequeo funcional:
 ```bash
 python3 scripts/aws_deploy.py --key ~/sesion-actual.pem --action status
 python3 scripts/aws_deploy.py --key ~/sesion-actual.pem --action check
+python3 scripts/aws_deploy.py --key ~/sesion-actual.pem --action diagnose
 ```
+
+`diagnose` consulta las StorageClasses, los pods del sistema, los PVC y sus eventos,
+además de los logs recientes de `local-path-provisioner`. No aplica recursos ni borra
+el volumen. Sirve para investigar un PVC en `Pending` antes de volver a desplegar.
 
 El resumen sin credenciales queda en `output/aws/deploy-summary.json`. La comprobación
 HTTP sale del servidor EC2 hacia el Service de la web dentro del clúster. No acredita
@@ -256,7 +261,7 @@ sin backend, validación y cinco planes simulados. Las pruebas verifican el tama
 conjunto inicial, uso de clave existente, cifrado, IMDSv2, reglas internas, opción de
 un nodo y rechazo de CIDR abierto, clave ausente y un número excesivo de workers.
 
-El arranque y el despliegue tienen además 47 pruebas aisladas:
+El arranque y el despliegue tienen además 49 pruebas aisladas:
 
 ```powershell
 & 'C:\Program Files\Git\bin\bash.exe' scripts/check-bootstrap.sh

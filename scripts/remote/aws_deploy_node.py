@@ -249,6 +249,24 @@ def validate_cluster(payload):
     return nodes
 
 
+def storage_diagnostics():
+    queries = [
+        ['get', 'storageclass', '-o', 'wide'],
+        ['get', 'pods', '-n', 'kube-system', '-o', 'wide'],
+        ['get', 'pvc', '-o', 'wide'],
+        ['get', 'events', '--sort-by=.lastTimestamp'],
+        ['get', 'events', '-n', 'kube-system', '--sort-by=.lastTimestamp'],
+        ['logs', 'deployment/local-path-provisioner', '-n', 'kube-system', '--tail=50', '--pod-running-timeout=5s'],
+    ]
+    for query in queries:
+        print('\nDiagnostico: ' + ' '.join(query), flush=True)
+        try:
+            text = kube(query, capture=True)
+            print('\n'.join(text.splitlines()[-70:]), flush=True)
+        except RuntimeError as error:
+            print(str(error), flush=True)
+
+
 def main():
     os.umask(0o077)
     payload = json.load(sys.stdin)
@@ -259,6 +277,9 @@ def main():
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
             raise RuntimeError('Otro despliegue o chequeo de la tienda sigue en curso.') from None
+        if payload['action'] == 'diagnose':
+            storage_diagnostics()
+            return
         if payload['action'] == 'status':
             kube(['get', 'pods,services,pvc,jobs,ingress', '-o', 'wide'])
             return

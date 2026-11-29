@@ -153,6 +153,35 @@ class SecretTests(unittest.TestCase):
             self.assertFalse(any(call.args[0][0] == 'delete' for call in kube.call_args_list))
 
 
+class DiagnosticTests(unittest.TestCase):
+    def test_storage_diagnostic_only_reads_and_survives_unavailable_logs(self):
+        def query(arguments, **kwargs):
+            if arguments[0] == 'logs':
+                raise RuntimeError('El pod todavia no esta ejecutandose.')
+            return 'public status'
+        with mock.patch.object(deploy, 'kube', side_effect=query) as kube, mock.patch('builtins.print'):
+            deploy.storage_diagnostics()
+        self.assertEqual(kube.call_count, 6)
+        self.assertTrue(all(call.args[0][0] in ('get', 'logs') for call in kube.call_args_list))
+        self.assertTrue(all(call.kwargs['capture'] for call in kube.call_args_list))
+
+    def test_diagnostic_driver_does_not_try_to_read_a_deploy_summary(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / 'deploy/releases').mkdir(parents=True)
+            (root / 'deploy/releases/450f9e5.json').write_text(json.dumps(RELEASE))
+            (root / 'infra').mkdir()
+            (root / 'infra/tools.lock.json').write_text(json.dumps({'k3s': {'version': 'v1.36.6+k3s1'}}))
+            (root / 'scripts/remote').mkdir(parents=True)
+            (root / 'scripts/remote/aws_deploy_node.py').write_text('# public code')
+            connection = {'nodes': [{'name': 'server'}], 'key': Path('/private/key'), 'hosts': Path('/private/hosts'), 'state': root}
+            with mock.patch.object(aws_deploy, 'ROOT', root), mock.patch.object(aws_deploy, 'connection_context', return_value=connection), \
+                 mock.patch.object(aws_deploy, 'remote_call') as remote, mock.patch.object(aws_deploy.sys, 'argv', ['aws_deploy.py', '--action', 'diagnose']):
+                aws_deploy.main()
+            self.assertEqual(remote.call_count, 1)
+            self.assertEqual(remote.call_args.args[4]['action'], 'diagnose')
+
+
 class SmokeHttpTests(unittest.TestCase):
     def exercise(self, broken=None):
         state = {'stock': 3, 'new_orders': 0, 'requests': {}, 'post_count': 0}

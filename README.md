@@ -313,7 +313,7 @@ y [los dos nodos listos](docs/evidence/aws-k3s-2026-11-29.json), según las sali
 
 `scripts/aws_deploy.py` prepara la DB, ejecuta las migraciones y despliega las mismas
 imágenes verificadas, con dos réplicas por aplicación. Comprueba un pedido por HTTP y
-su idempotencia dentro del clúster. El conjunto de ayudantes tiene 47 pruebas locales;
+su idempotencia dentro del clúster. El conjunto de ayudantes tiene 49 pruebas locales;
 esos resultados no se presentan como evidencia de un despliegue ya probado en AWS.
 El acceso web desde Internet se configura por separado. El ayudante de despliegue se
 probó contra un namespace temporal del clúster local: conservó credenciales, PVC,
