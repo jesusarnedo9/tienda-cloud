@@ -24,3 +24,7 @@ USER 10001:10001
 CMD ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests"]
 
 FROM base AS runtime
+ARG VCS_REF=local
+ARG SOURCE_URL=https://github.com/jesusarnedo9/tienda-cloud
+LABEL org.opencontainers.image.source="$SOURCE_URL" \
+      org.opencontainers.image.revision="$VCS_REF"

@@ -4,9 +4,9 @@ Tienda de accesorios de tecnología desarrollada para aprender el recorrido comp
 aplicación, contenedores, pruebas y despliegue. Hoy funcionan el catálogo, el carrito
 y la creación de pedidos de prueba en el entorno local.
 
-Incluye un workflow de integración continua para GitHub Actions. El proyecto seguirá
-con publicación de imágenes, Terraform, Kubernetes, GitOps, observabilidad y entregas
-progresivas; esas partes todavía no están implementadas.
+Incluye un workflow de GitHub Actions con pruebas, escaneo de imágenes y publicación
+en GHCR. El proyecto seguirá con Terraform, Kubernetes, GitOps, observabilidad y
+entregas progresivas; esas partes todavía no están implementadas.
 
 ## Qué funciona
 
@@ -183,58 +183,112 @@ comprueba que el pedido exista y que repetir su clave no vuelva a descontar stoc
 Al terminar retira solamente los contenedores, la red y el volumen de esa prueba.
 Necesita el mismo `.env` local, Docker y una versión de Compose compatible con `!reset`.
 
-## Integración continua en GitHub
+## Integración continua e imágenes
 
-El workflow `.github/workflows/ci.yml` se ejecuta al hacer push a `main`, abrir o actualizar
-un pull request y también desde la opción manual de GitHub Actions.
+El workflow `.github/workflows/ci.yml` responde al push a `main`, a los pull requests
+y a una ejecución manual. Tiene este recorrido:
 
-Tiene dos jobs:
+```mermaid
+flowchart LR
+    validar["Dockerfiles, scripts y workflow"] --> pruebas["Construir y probar"]
+    pruebas --> seguridad["Trivy + SBOM"]
+    seguridad --> publicar["Publicar en GHCR desde main"]
+    publicar --> release["release.json con digests"]
+```
 
-1. **Dockerfiles y scripts:** revisa sintaxis de Bash y JavaScript, valida Compose y ejecuta
-   Hadolint, ShellCheck y Actionlint. Las advertencias y los errores de los linters detienen
-   el job; los avisos informativos de Hadolint se muestran sin bloquear.
-2. **Aplicación y pedido completo:** construye las imágenes y levanta un proyecto Compose
-   aislado. Ejecuta las pruebas del catálogo, pedidos, controles de la web y pedido por HTTP.
-   Si falla un grupo, conserva su resultado y ejecuta los otros para reunir los reportes.
+1. **Validar:** sintaxis, Hadolint, ShellCheck, Actionlint y pruebas de los controles de integridad.
+2. **Pruebas:** construye la aplicación, ejecuta sus pruebas y exporta las cuatro imágenes
+   de ejecución que se usaron: catálogo, pedidos, web y PostgreSQL.
+3. **Seguridad:** verifica los archivos recibidos, escanea esas imágenes con Trivy y genera
+   los inventarios SBOM. Los CRITICAL bloquean salvo un falso positivo revisado y acotado.
+4. **Publicar:** solo desde `main`, carga los mismos archivos verificados y publica las tres
+   imágenes de aplicación en GHCR. PostgreSQL conserva su referencia oficial por digest.
 
-Si falla el primer job, el segundo no empieza. Al terminar las pruebas se guardan reportes
-JUnit XML, un resumen y logs de los servicios como artifact, con retención de siete días.
-El entorno de pruebas se retira al finalizar, también cuando falla alguna comprobación.
-El código de salida del proceso determina si el job queda aprobado o fallido.
+No se reconstruyen las imágenes al publicarlas. Cada ejecución usa etiquetas locales
+propias, para evitar que otro build cambie la referencia que se está probando.
+Las actions están fijadas por SHA y las imágenes de los linters y de Trivy por digest.
+Los jobs de validación, pruebas y seguridad tienen permisos de lectura del repositorio;
+solo el job de publicación obtiene `packages: write` y usa el `GITHUB_TOKEN` automático.
 
-El runner es una máquina temporal de GitHub con Ubuntu y Docker. Las pruebas usan datos
-ficticios propios, sin leer el `.env` de desarrollo ni necesitar credenciales de AWS,
-GitHub personales o del registry. El token del workflow solo tiene permiso de lectura
-del repositorio. Las actions están fijadas por SHA y las imágenes de los linters por digest.
+Las imágenes publicadas se llaman `ghcr.io/jesusarnedo9/tienda-cloud-catalog`,
+`ghcr.io/jesusarnedo9/tienda-cloud-orders` y `ghcr.io/jesusarnedo9/tienda-cloud-web`.
+Su tag combina commit, ejecución e intento; no se publica un tag `latest`.
+El archivo `release.json` registra las referencias por digest para el despliegue posterior.
+Una ejecución aprobada todavía no significa que haya un entorno de AWS desplegado.
 
-Esta etapa comprueba y construye la aplicación. Todavía no publica las imágenes ni hace
-un despliegue. Una ejecución aprobada de CI demuestra el resultado de esas comprobaciones;
-no significa que haya un entorno de AWS funcionando.
+### Reportes y política de seguridad
 
-Para repetir el flujo localmente en Linux/WSL:
+- Las pruebas de aplicación producen reportes JUnit XML, logs y un resumen.
+- Trivy produce un JSON completo por imagen, un inventario CycloneDX y una decisión de seguridad.
+- Se bloquea cualquier CRITICAL sin una revisión vigente que demuestre que no aplica, incluso sin corrección disponible.
+- Los falsos positivos revisados conservan su alerta original y se muestran separados de los bloqueantes.
+- HIGH, MEDIUM, LOW y UNKNOWN se informan. No se presentan como cero vulnerabilidades.
+- Si falta un reporte, falla el escáner o cambia un archivo, el proceso falla.
+
+El escaneo actual busca vulnerabilidades de paquetes; no reemplaza pruebas de seguridad
+de la aplicación ni implementa autenticación. El criterio y sus límites están detallados
+en [Imágenes y seguridad](docs/IMAGENES_Y_SEGURIDAD.md).
+
+Los archivos de imágenes se conservan como artifact durante un día, los reportes durante
+siete y el manifiesto de publicación durante treinta. Las imágenes de GHCR son recursos
+de GitHub y no dependen de la duración de una sesión de AWS.
+
+### Primera publicación en GHCR
+
+No hace falta crear un token personal ni guardar contraseñas del registry en Secrets.
+GitHub crea el token temporal del job con el permiso indicado en el workflow.
+La primera publicación crea paquetes privados por defecto, aunque el repositorio sea
+público. Después de esa primera ejecución, cambiar la visibilidad de los tres paquetes
+a **Public** desde su configuración permite descargarlos sin credenciales.
+
+### Repetir el flujo localmente
+
+Linux/WSL:
 
 ```bash
 bash scripts/ci.sh check
-bash scripts/ci.sh test
+EXPORT_RUNTIME_IMAGES=1 bash scripts/ci.sh test
+bash scripts/scan-images.sh
+bash scripts/publish-images.sh dry-run
 ```
 
-Desde PowerShell, si Git está instalado en su ruta habitual:
+PowerShell, con Git instalado en su ruta habitual:
 
 ```powershell
 & 'C:\Program Files\Git\bin\bash.exe' scripts/ci.sh check
+$env:EXPORT_RUNTIME_IMAGES = '1'
 & 'C:\Program Files\Git\bin\bash.exe' scripts/ci.sh test
+& 'C:\Program Files\Git\bin\bash.exe' scripts/scan-images.sh
+& 'C:\Program Files\Git\bin\bash.exe' scripts/publish-images.sh dry-run
+Remove-Item Env:EXPORT_RUNTIME_IMAGES
 ```
 
-El script de pruebas exige un nombre nuevo con prefijo `tienda-cloud-ci-` y rechaza
-recursos ya existentes con ese nombre. No modifica el proyecto local `tienda-cloud`.
-Los reportes quedan en `output/ci/<nombre-del-proyecto>/`, una carpeta excluida de Git.
+`dry-run` carga y verifica las imágenes exportadas y muestra sus destinos, sin enviarlas
+al registry. La publicación real solo se permite desde el workflow de `main`.
+Los scripts usan datos ficticios propios y no leen el `.env` de desarrollo para las pruebas.
+El proyecto Compose de CI exige un nombre nuevo con prefijo `tienda-cloud-ci-`; su limpieza
+incluye el perfil de pruebas y comprueba que no queden contenedores, redes o volúmenes suyos.
+Las imágenes construidas pueden quedar en la caché local de Docker.
+
+Los reportes quedan en `output/ci`, las imágenes en `output/images`, el escaneo en
+`output/security` y el manifiesto final en `output/release`. Todo `output/` está excluido de Git.
+La caché local de Trivy se guarda en el volumen `tienda-cloud-trivy-cache` y contiene
+la base pública de vulnerabilidades, sin datos de la tienda. Los archivos a escanear se copian
+a un volumen temporal de Docker y se verifica otra vez su SHA256. Ese volumen se retira al terminar;
+esto evita lecturas muy lentas de archivos comprimidos desde Windows.
 
 ## Archivos principales
 
 | Archivo | Función |
 | --- | --- |
 | `.github/workflows/ci.yml` | Eventos, jobs y artifacts de GitHub Actions. |
-| `scripts/ci.sh` | Validaciones y pruebas reproducibles en un entorno aislado. |
+| `scripts/ci.sh` | Validaciones, pruebas aisladas y exportación de imágenes verificadas. |
+| `scripts/export-images.sh` | Exporta las imágenes usadas por los contenedores de CI. |
+| `scripts/scan-images.sh` | Escanea archivos de imágenes y genera los inventarios. |
+| `scripts/publish-images.sh` | Carga los archivos verificados, publica y registra digests. |
+| `scripts/images.cjs` | Integridad, política de seguridad y manifiesto de publicación. |
+| `security/reviews.json` | Revisiones de alertas limitadas a una imagen y componente exactos, con vencimiento. |
+| `security/evidence/` | Evidencia que respalda esas revisiones. |
 | `compose.yaml` | Servicios, dependencias, volumen, puertos y perfil de pruebas. |
 | `.env.example` | Plantilla local de contraseñas y puertos. |
 | `db/init/01-catalog.sh` | Inicialización de productos y cuenta de lectura. |
@@ -266,7 +320,7 @@ código, usar `docker compose up --build -d --wait`.
 
 ## Siguientes hitos
 
-- Incorporar análisis de seguridad y publicación de imágenes desde GitHub.
+- Incorporar análisis estático de código y ampliar los controles de seguridad.
 - Crear infraestructura reproducible y desplegar en Kubernetes.
 - Agregar GitOps, métricas y una estrategia de despliegue progresivo.
 - Incorporar control de acceso antes de permitir uso público con datos de usuarios.

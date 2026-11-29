@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "reviews": [
+    {
+      "status": "not_affected",
+      "service": "postgres",
+      "official_reference": "docker.io/library/postgres@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73",
+      "platform": "linux/amd64",
+      "content_fingerprint": "e0aa6b626f8b1fc699bd11055d65fdef2d9d401dc8ac87653646b3c54f6c943b",
+      "target": "usr/local/bin/gosu",
+      "type": "gobinary",
+      "vulnerability_id": "CVE-2025-68121",
+      "package": "stdlib",
+      "installed_version": "v1.24.6",
+      "expires_at": "2026-12-29T00:00:00Z",
+      "justification": "La alerta afecta a crypto/tls. govulncheck v1.10.0 sobre el binario exacto de gosu 1.20 no encuentra los paquetes ni simbolos vulnerables; gosu solo cambia usuario y ejecuta el proceso. No se excluye crypto/tls de PostgreSQL ni de otras imagenes.",
+      "evidence": "security/evidence/gosu-CVE-2025-68121.json"
+    }
+  ]
+}

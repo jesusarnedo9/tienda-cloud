@@ -9,6 +9,10 @@ on:
 permissions:
   contents: read
 
+env:
+  SOURCE_COMMIT: ${{ github.sha }}
+  SOURCE_URL: ${{ github.server_url }}/${{ github.repository }}
+
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -33,6 +37,7 @@ jobs:
     timeout-minutes: 25
     env:
       COMPOSE_PROJECT_NAME: tienda-cloud-ci-${{ github.run_id }}-${{ github.run_attempt }}
+      EXPORT_RUNTIME_IMAGES: "1"
     steps:
       - name: Obtener el codigo
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -40,6 +45,16 @@ jobs:
           persist-credentials: false
       - name: Construir y ejecutar las pruebas
         run: bash scripts/ci.sh test
+      - name: Guardar las imagenes que pasaron las pruebas
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: imagenes-runtime-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            output/images/images.json
+            output/images/*.tar.gz
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
       - name: Guardar reportes y logs
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -56,3 +71,81 @@ jobs:
               cat "$summary" >> "$GITHUB_STEP_SUMMARY"
             fi
           done
+
+  seguridad:
+    name: Vulnerabilidades y SBOM
+    needs: pruebas
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Obtener el codigo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Descargar las imagenes probadas
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: imagenes-runtime-${{ github.run_id }}-${{ github.run_attempt }}
+          path: output/images
+      - name: Escanear imagenes y aplicar la politica de seguridad
+        run: bash scripts/scan-images.sh
+      - name: Guardar reportes de seguridad e inventarios
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: seguridad-${{ github.run_id }}-${{ github.run_attempt }}
+          path: output/security/
+          if-no-files-found: warn
+          retention-days: 7
+      - name: Mostrar resumen de seguridad
+        if: always()
+        run: |
+          if [ -f output/security/summary.md ]; then
+            cat output/security/summary.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  publicar:
+    name: Publicar imagenes verificadas en GHCR
+    needs: [pruebas, seguridad]
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Obtener el codigo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Descargar las imagenes probadas
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: imagenes-runtime-${{ github.run_id }}-${{ github.run_attempt }}
+          path: output/images
+      - name: Descargar la decision y los reportes de seguridad
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: seguridad-${{ github.run_id }}-${{ github.run_attempt }}
+          path: output/security
+      - name: Comprobar integridad y politica antes de autenticar
+        run: node scripts/images.cjs gate output/images output/security "$SOURCE_COMMIT" "$SOURCE_URL"
+      - name: Autenticar en GHCR con el token del workflow
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publicar las mismas imagenes y registrar sus digests
+        run: bash scripts/publish-images.sh
+      - name: Guardar la version publicada
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            output/release/release.json
+            output/release/summary.md
+          if-no-files-found: error
+          retention-days: 30
+      - name: Mostrar las referencias publicadas
+        run: cat output/release/summary.md >> "$GITHUB_STEP_SUMMARY"

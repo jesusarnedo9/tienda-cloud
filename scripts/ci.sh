@@ -18,19 +18,20 @@ compose_files=(-f "$root/compose.yaml" -f "$root/compose.e2e.yaml" --env-file "$
 
 check() {
     docker compose version
-    bash -n db/init/01-catalog.sh
-    bash -n db/migrations/migrate.sh
-    bash -n scripts/ci.sh
-    for source in web/src/*.js web/tests/*.cjs; do
+    for source in db/init/*.sh db/migrations/*.sh scripts/*.sh; do
+        bash -n "$source"
+    done
+    for source in web/src/*.js web/tests/*.cjs scripts/*.cjs scripts/tests/*.cjs; do
         node --check "$source"
     done
+    node --test scripts/tests/images.test.cjs
     docker compose "${compose_files[@]}" config --quiet
     for source in services/catalog/Dockerfile services/orders/Dockerfile web/Dockerfile; do
         printf '\nHadolint: %s\n' "$source"
         docker run --rm -i --entrypoint hadolint ghcr.io/hadolint/hadolint:v2.15.1-debian@sha256:9a3944b7fddcb947d1ffd90829ac1a6e5c30479223358f249d8b96c7d0019e27 \
             --failure-threshold warning - < "$source"
     done
-    for source in db/init/01-catalog.sh db/migrations/migrate.sh scripts/ci.sh; do
+    for source in db/init/*.sh db/migrations/*.sh scripts/*.sh; do
         printf '\nShellCheck: %s\n' "$source"
         docker run --rm -i --entrypoint shellcheck koalaman/shellcheck-alpine:v0.11.0@sha256:9955be09ea7f0dbf7ae942ac1f2094355bb30d96fffba0ec09f5432207544002 \
             --severity=warning --shell=bash - < "$source"
@@ -114,13 +115,23 @@ test_application() {
         printf 'El nombre %s ya tiene recursos. No se van a reutilizar ni borrar.\n' "$project_name" >&2
         return 2
     fi
+    export CATALOG_IMAGE="$project_name-catalog:ci"
+    export ORDERS_IMAGE="$project_name-orders:ci"
+    export WEB_IMAGE="$project_name-web:ci"
+    export CATALOG_TEST_IMAGE="$project_name-catalog-tests:ci"
+    export ORDERS_TEST_IMAGE="$project_name-orders-tests:ci"
+    export WEB_TEST_IMAGE="$project_name-web-tests:ci"
+    export SOURCE_COMMIT="${SOURCE_COMMIT:-$(git rev-parse HEAD)}"
+    export SOURCE_URL="${SOURCE_URL:-https://github.com/jesusarnedo9/tienda-cloud}"
     report_dir="$root/output/ci/$project_name"
     mkdir -p "$report_dir"
     trap cleanup EXIT
     trap 'exit 130' INT
     trap 'exit 143' TERM
     compose config --quiet
-    compose up --build -d --wait --wait-timeout 150 web
+    compose pull db migrate
+    compose build --pull catalog orders web
+    compose up --no-build -d --wait --wait-timeout 150 web
     compose --profile test up -d --wait --wait-timeout 90 test-db
     compose --profile test run --no-deps --rm test-migrate
     compose --profile test build tests orders-tests web-tests
@@ -137,6 +148,9 @@ test_application() {
     if [ "$failures" -ne 0 ]; then
         printf '\nFallaron %s grupos de pruebas.\n' "$failures" >&2
         return 1
+    fi
+    if [ "${EXPORT_RUNTIME_IMAGES:-0}" = 1 ]; then
+        bash scripts/export-images.sh "$project_name" "$SOURCE_COMMIT" "$SOURCE_URL"
     fi
     printf '\nTodos los grupos de pruebas pasaron.\n'
 }
