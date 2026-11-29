@@ -40,10 +40,13 @@ services:
         condition: service_healthy
 
   orders:
-    image: tienda-cloud-orders:dev
+    image: ${ORDERS_IMAGE:-tienda-cloud-orders:dev}
     build:
       context: .
       dockerfile: services/orders/Dockerfile
+      args:
+        VCS_REF: ${SOURCE_COMMIT:-local}
+        SOURCE_URL: ${SOURCE_URL:-https://github.com/jesusarnedo9/tienda-cloud}
       target: runtime
     environment:
       DB_HOST: db
@@ -69,10 +72,13 @@ services:
           memory: 256M
 
   catalog:
-    image: tienda-cloud-catalog:dev
+    image: ${CATALOG_IMAGE:-tienda-cloud-catalog:dev}
     build:
       context: .
       dockerfile: services/catalog/Dockerfile
+      args:
+        VCS_REF: ${SOURCE_COMMIT:-local}
+        SOURCE_URL: ${SOURCE_URL:-https://github.com/jesusarnedo9/tienda-cloud}
       target: runtime
     environment:
       DB_HOST: db
@@ -98,10 +104,13 @@ services:
           memory: 256M
 
   web:
-    image: tienda-cloud-web:dev
+    image: ${WEB_IMAGE:-tienda-cloud-web:dev}
     build:
       context: .
       dockerfile: web/Dockerfile
+      args:
+        VCS_REF: ${SOURCE_COMMIT:-local}
+        SOURCE_URL: ${SOURCE_URL:-https://github.com/jesusarnedo9/tienda-cloud}
     depends_on:
       catalog:
         condition: service_healthy
@@ -123,7 +132,7 @@ services:
 
   web-tests:
     profiles: ["test"]
-    image: tienda-cloud-web:test
+    image: ${WEB_TEST_IMAGE:-tienda-cloud-web:test}
     build:
       context: .
       dockerfile: web/Dockerfile
@@ -176,7 +185,7 @@ services:
 
   orders-tests:
     profiles: ["test"]
-    image: tienda-cloud-orders:test
+    image: ${ORDERS_TEST_IMAGE:-tienda-cloud-orders:test}
     build:
       context: .
       dockerfile: services/orders/Dockerfile
@@ -193,7 +202,7 @@ services:
 
   tests:
     profiles: ["test"]
-    image: tienda-cloud-catalog:test
+    image: ${CATALOG_TEST_IMAGE:-tienda-cloud-catalog:test}
     build:
       context: .
       dockerfile: services/catalog/Dockerfile
