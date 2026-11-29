@@ -1,165 +1,223 @@
 # Tienda Cloud
 
-Proyecto personal para desarrollar una tienda y aprender a desplegarla de forma reproducible.
-El objetivo es incorporar carrito y pedidos, una pipeline, Terraform, Kubernetes,
-GitOps, observabilidad y entregas progresivas. Por ahora funcionan el catálogo y su interfaz local.
+Tienda de accesorios de tecnología desarrollada para aprender el recorrido completo:
+aplicación, contenedores, pruebas y despliegue. Hoy funcionan el catálogo, el carrito
+y la creación de pedidos de prueba en el entorno local.
+
+El proyecto seguirá con una pipeline, Terraform, Kubernetes, GitOps, observabilidad
+y entregas progresivas. Esas partes todavía no están implementadas.
 
 ## Qué funciona
 
-- Catálogo FastAPI: listado paginado y consulta por ID desde PostgreSQL.
-- Web con búsqueda por nombre, descripción o código, ordenamiento y detalle de productos.
-- Estados de carga, catálogo vacío y errores con la posibilidad de volver a intentar.
-- Tres contenedores conectados por Compose: `web`, `catalog` y `db`.
-- Pruebas de la API y permisos de lectura para la cuenta que usa el catálogo.
+- Catálogo desde PostgreSQL, con búsqueda, ordenamiento y detalle de productos.
+- Carrito con cantidades y almacenamiento en el navegador para recuperarlo al recargar.
+- Creación de pedidos con precios calculados por el servidor y descuento de stock.
+- Consulta del último pedido, con el precio y el nombre guardados al crearlo.
+- Reintentos de una misma solicitud sin crear otro pedido ni descontar stock otra vez.
+- Migraciones para ampliar la base existente sin borrar el volumen.
 
-La base comienza con cinco productos ficticios. Las ilustraciones son archivos SVG
-locales, hechos para el proyecto. La interfaz consulta los datos de PostgreSQL a través
-de la API; no tiene una lista de productos de respaldo escrita en JavaScript.
-En este hito se muestran hasta 100 productos, que es el máximo de una página de la API.
-Todavía no hay carrito ni operaciones de compra.
+La base comienza con cinco productos ficticios y las ilustraciones SVG son locales.
+El catálogo muestra hasta 100 productos, el máximo de una página de la API.
+No se realizan pagos ni envíos y no se solicitan datos personales.
+
+## Arquitectura local
 
 ```mermaid
 flowchart LR
-    usuario["Navegador"] -->|"localhost:8080"| web["Web + Nginx"]
-    web -->|"/api/ → catalog:8000/"| catalog["FastAPI: catalog"]
-    catalog -->|"db:5432"| db[("PostgreSQL")]
+    navegador["Navegador"] -->|"localhost:8080"| web["Web + Nginx"]
+    web -->|"/api/products"| catalog["FastAPI: catalog"]
+    web -->|"/api/orders"| orders["FastAPI: orders"]
+    catalog -->|"Lectura de productos"| db[("PostgreSQL")]
+    orders -->|"Pedidos y stock"| db
     db --- datos["Volumen catalog_data"]
+    migraciones["Job migrate"] -->|"Versiona el esquema"| db
 ```
+
+Hay cuatro servicios que quedan funcionando: `web`, `catalog`, `orders` y `db`.
+El contenedor `migrate` termina con código 0 cuando aplica o verifica las migraciones.
+Ese estado finalizado es normal; no es un servicio que deba quedar activo.
+
+Las APIs están separadas por responsabilidad, pero comparten PostgreSQL y la tabla
+de productos. Elegimos esa solución para guardar el pedido y descontar el stock dentro
+de una única transacción. Esto también implica que comparten parte del esquema;
+no son servicios con bases de datos completamente independientes.
+
+- `catalog_app` puede leer productos.
+- `orders_app` puede leer productos, actualizar solamente la columna `stock` e insertar
+  y consultar pedidos y sus líneas. No puede cambiar precios ni borrar pedidos.
+- La cuenta administradora se usa para inicializar y migrar el esquema.
 
 ## Arrancar desde PowerShell
 
-Se necesitan Git, Docker y Compose. Python, Nginx y PostgreSQL corren dentro de contenedores.
-Desde la raíz del repositorio, copiar la plantilla solamente la primera vez:
+Se necesitan Git, Docker y Compose. Las herramientas de la aplicación corren dentro
+de contenedores. Desde la raíz del repositorio, copiar la plantilla solo la primera vez:
 
 ```powershell
 Copy-Item .env.example .env
 ```
 
-Para construir y levantar la aplicación:
+La plantilla contiene contraseñas ficticias de desarrollo. Si ya tenías un `.env`
+del hito anterior, agregá `ORDERS_DB_PASSWORD` tomando el ejemplo de `.env.example`.
+Los puertos tienen valores predeterminados: web 8080, catálogo 8000 y pedidos 8001.
 
 ```powershell
-docker compose up --build -d
+docker compose up --build -d --wait
 docker compose ps
 ```
 
-- [Tienda y catálogo](http://localhost:8080).
-- [Documentación interactiva de la API](http://localhost:8000/docs).
+- [Tienda](http://localhost:8080).
+- [Documentación del catálogo](http://localhost:8000/docs).
+- [Documentación de pedidos](http://localhost:8001/docs).
 
-Los valores de `.env.example` son exclusivos para desarrollo local. El archivo `.env`
-se queda en la computadora: Git y Docker lo excluyen del repositorio y del build.
-Los puertos de la web y de la API se publican solamente en `127.0.0.1`. PostgreSQL
-no publica un puerto del host. Este entorno es para desarrollo con datos ficticios.
+Los puertos se publican solamente en `127.0.0.1`. PostgreSQL no publica un puerto del
+host. `.env` está excluido de Git y del build. Es un entorno local con datos ficticios,
+sin autenticación de usuarios. La consulta por UUID identifica un pedido; no reemplaza
+un control de acceso para un despliegue público.
 
-En Linux/WSL, el único comando distinto del inicio es `cp .env.example .env`.
-En PowerShell usá rutas de Windows; las rutas `/mnt/c/...` corresponden a WSL.
+En Linux/WSL, el comando de copia es `cp .env.example .env`. En PowerShell se usan
+rutas de Windows; `/mnt/c/...` corresponde a WSL.
 
-## Cómo se conecta la web
+## Probar la tienda
 
-El navegador pide `/api/products` al mismo origen desde el que cargó la página.
-Nginx recibe esa solicitud y la pasa a `catalog:8000/products` por la red de Compose.
-El navegador recibe la respuesta desde la web, sin necesitar el nombre interno `catalog`.
-La consulta de un detalle vuelve a pedir ese producto a la API por su ID.
+1. Agregar un producto al carrito y cambiar su cantidad.
+2. Recargar la página: el carrito debe conservarse en ese navegador.
+3. Crear un pedido de prueba. El total se verifica con los precios de PostgreSQL.
+4. Ver la confirmación y volver al catálogo: las unidades del pedido se descuentan.
+5. Abrir el carrito y consultar el último pedido, también después de recargar.
 
-La web tiene su Dockerfile, basado en Nginx sin privilegios de root. Sirve HTML, CSS,
-JavaScript e ilustraciones estáticas. La imagen que ejecuta la web no incluye Node;
-Node se usa solamente en una etapa independiente para las pruebas.
-La búsqueda y el ordenamiento se aplican en el navegador a los productos cargados.
-Nginx vuelve a resolver el nombre de la API para poder encontrarla si se recrea su contenedor.
+El carrito guarda IDs y cantidades en `localStorage`. Los precios se vuelven a obtener
+del catálogo. Los pedidos y sus líneas se guardan en PostgreSQL, con una copia del
+nombre y el precio que tenían al crearlos.
 
-## Consultar la API desde PowerShell
+## Cómo se registra un pedido
+
+El navegador envía IDs de productos y cantidades. La API de pedidos valida el contenido,
+consulta los precios reales y comprueba el stock. No acepta un total ni precios enviados
+por el cliente.
+
+La transacción bloquea las filas de los productos mientras registra el pedido y descuenta
+sus unidades. Dos pedidos simultáneos deben esperar su turno para modificar el mismo
+stock. Si falta algún producto o alguna cantidad supera el stock, el pedido completo
+se rechaza y no se descuenta ninguna de sus unidades.
+
+Cada intento de compra usa un encabezado `Idempotency-Key` con un UUID. Si se repite
+la misma clave y el mismo carrito, la API devuelve el pedido existente. Una misma clave
+con un carrito diferente devuelve 409. La clave se conserva junto al carrito antes de
+hacer la solicitud; si la respuesta se pierde, se reintenta sin generar otra clave.
+Mientras ese resultado está pendiente, la interfaz mantiene ese carrito sin cambios.
+
+Esta protección corresponde a la misma solicitud y funciona mientras su registro exista
+en la base. Dos claves diferentes representan pedidos diferentes. Crear un pedido de
+prueba no procesa un pago ni implementa cancelaciones o devoluciones.
+
+## Migraciones
+
+`db/init/01-catalog.sh` sigue inicializando los productos solo cuando el volumen está
+vacío. El job `migrate` aplica los archivos versionados de `db/migrations` antes de
+iniciar la API de pedidos. La migración `002-orders.sql` agrega las tablas y su cuenta.
+
+`schema_migrations` registra la versión, la fecha y el SHA256 del archivo aplicado.
+Una segunda ejecución verifica la versión y no vuelve a crear las tablas. Si cambia
+un archivo ya aplicado, el job falla: los cambios nuevos se agregan en otra migración.
+También se usa un bloqueo para evitar dos ejecuciones simultáneas de las migraciones.
+
+Cambiar una contraseña en `.env` no cambia por sí solo la contraseña de una cuenta
+que ya existe en PostgreSQL.
+
+## Consultar las APIs
 
 ```powershell
 curl.exe http://localhost:8000/health/live
 curl.exe http://localhost:8000/health/ready
+curl.exe http://localhost:8001/health/ready
 curl.exe http://localhost:8080/api/products
-curl.exe http://localhost:8080/api/products/1
 ```
 
-| Ruta en FastAPI | Qué comprueba o devuelve |
+| Ruta | Resultado |
 | --- | --- |
-| `/health/live` | La API está viva. No consulta la base. |
-| `/health/ready` | La API puede consultar la tabla de productos. Devuelve 503 si la DB falla. |
-| `/products?limit=2&offset=0` | Productos activos, con paginación validada. |
-| `/products/{id}` | Un producto o 404 si no existe. |
+| `GET /api/products?limit=2&offset=0` | Productos activos con paginación validada. |
+| `GET /api/products/{id}` | Un producto o 404. |
+| `POST /api/orders` | Crea un pedido: 201, o 200 al recuperar la misma solicitud. |
+| `GET /api/orders/{uuid}` | El pedido con sus líneas, total y fecha, o 404. |
 
-La web tiene su propia comprobación `/health`. Confirma que Nginx responde;
-no comprueba por sí sola que la API o la DB estén disponibles. La interfaz muestra
-un error si no puede cargar los productos.
+Un carrito inválido devuelve 422; un conflicto de stock o de clave devuelve 409.
+Un problema de conexión con PostgreSQL devuelve 503. Cada API tiene `/health/live`
+para comprobar que está viva y `/health/ready` para comprobar que puede consultar la DB.
+La web tiene `/health`, que comprueba Nginx, sin consultar las APIs.
 
-Los precios son decimales en PostgreSQL y salen como texto en JSON para preservar
-su precisión. La web los muestra con formato de moneda argentina.
+Los precios y totales son decimales en PostgreSQL y se devuelven como texto en JSON.
+La web suma centavos enteros para mostrar el total estimado; el total registrado lo
+calcula la API con los precios de la base.
 
-## Ejecutar las pruebas de la API
+## Pruebas
 
 ```powershell
+# Catalogo: consultas y permisos de lectura.
 docker compose --profile test run --build --rm tests
-```
 
-Las pruebas consultan PostgreSQL de verdad. Comprueban listado, paginación, respuesta
-404, validación de parámetros y permisos de la cuenta de lectura. Un caso simula una
-DB inaccesible para verificar que la API devuelve 503 y su liveness sigue respondiendo.
-El perfil `test` evita ejecutar el contenedor de pruebas durante el arranque habitual.
+# Pedidos: datos, transacciones, permisos e intentos simultaneos.
+docker compose --profile test run --build --rm orders-tests
 
-Para comprobar la web, buscar un producto, ordenar por precio y abrir su detalle.
-Una búsqueda que no coincide con ningún producto debe mostrar el estado vacío.
-
-## Pruebas de los controles de la web
-
-```powershell
+# Controles de la interfaz y recuperacion de solicitudes.
 docker compose --profile test run --build --rm web-tests
+
+# Recorrido completo por HTTP, con una instalacion descartable.
+.\scripts\test-e2e.ps1
 ```
 
-Las nueve pruebas cargan el HTML y el JavaScript que sirve Nginx y consultan la API
-real. Usan JSDOM para comprobar datos, búsqueda, ordenamiento y detalle, sin abrir
-un navegador. También simulan errores de conexión y HTTP para comprobar el reintento,
-una respuesta vacía y un nombre con HTML para comprobar que se inserta como texto.
+Las 14 pruebas del catálogo solo leen datos. Las 25 de pedidos usan `test-db`, una
+base separada con almacenamiento temporal; el código de pruebas rechaza otro host.
+Incluyen doce solicitudes simultáneas sobre tres unidades y doce reintentos con una
+misma clave. Sus cambios no afectan el stock de la tienda.
 
-JSDOM no dibuja la página ni implementa todas las funciones nativas del navegador.
-Estas pruebas no verifican el diseño en celulares, el foco de teclado o el comportamiento
-nativo de los diálogos. La revisión visual se hace abriendo la tienda en un navegador.
+Las pruebas de la interfaz usan JSDOM. Consultan productos reales, pero simulan las
+escrituras de pedidos y los errores de conexión o HTTP. Comprueban búsqueda, detalle,
+carrito, persistencia, cantidades, reintentos y que los nombres se inserten como texto.
+JSDOM no dibuja la página ni verifica el comportamiento nativo de los diálogos o del
+teclado; el diseño se revisa abriendo la web en un navegador.
 
-## Entender los archivos
+El script de la prueba completa crea otro proyecto Compose con nombre propio, sin
+puertos publicados. Allí ejecuta el carrito contra Nginx, las APIs y PostgreSQL reales;
+comprueba que el pedido exista y que repetir su clave no vuelva a descontar stock.
+Al terminar retira solamente los contenedores, la red y el volumen de esa prueba.
+Necesita el mismo `.env` local, Docker y una versión de Compose compatible con `!reset`.
+
+## Archivos principales
 
 | Archivo | Función |
 | --- | --- |
-| `compose.yaml` | Conecta web, API y DB; configura variables, volumen y comprobaciones de salud. |
-| `.env.example` | Plantilla de las contraseñas y los puertos de desarrollo local. |
-| `web/Dockerfile` | Prepara Nginx para la interfaz y una etapa Node independiente para las pruebas. |
-| `web/nginx/default.conf` | Sirve la web y pasa las solicitudes `/api/` a FastAPI. |
-| `web/src/index.html` | Estructura del catálogo y del detalle. |
-| `web/src/styles.css` | Diseño adaptable a escritorio y celular. |
-| `web/src/app.js` | Consulta la API y controla búsqueda, ordenamiento, detalle y errores. |
-| `db/init/01-catalog.sh` | Crea tabla, productos y cuenta de lectura en el primer arranque de la DB. |
-| `services/catalog/app/main.py` | Define las rutas, respuestas y validaciones de FastAPI. |
-| `services/catalog/app/db.py` | Abre y cierra conexiones con las variables de entorno. |
-| `services/catalog/Dockerfile` | Construye la imagen de API y una etapa separada para las pruebas. |
-| `requirements.in` / `requirements-dev.in` | Dependencias directas de ejecución y de pruebas. |
-| `requirements.txt` / `requirements-dev.txt` | Versiones exactas de las dependencias. |
+| `compose.yaml` | Servicios, dependencias, volumen, puertos y perfil de pruebas. |
+| `.env.example` | Plantilla local de contraseñas y puertos. |
+| `db/init/01-catalog.sh` | Inicialización de productos y cuenta de lectura. |
+| `db/migrations/migrate.sh` | Control de versiones y ejecución de migraciones. |
+| `db/migrations/002-orders.sql` | Tablas, permisos y cuenta de pedidos. |
+| `services/catalog/app/` | Consultas y validaciones del catálogo. |
+| `services/orders/app/` | Validación, transacción y consulta de pedidos. |
+| `web/nginx/default.conf` | Web estática y proxy hacia las dos APIs. |
+| `web/src/app.js` | Catálogo, búsqueda, ordenamiento y detalle. |
+| `web/src/cart.js` | Carrito, almacenamiento y confirmación de pedidos. |
+| `web/tests/` | Pruebas de controles y del recorrido por HTTP. |
+| `scripts/test-e2e.ps1` | Construye, prueba y retira una tienda aislada. |
+| `compose.e2e.yaml` | Cambios de configuración para esa prueba aislada. |
 
-Compose espera a que PostgreSQL esté saludable antes de iniciar la API, y a que la
-API esté saludable antes de iniciar la web. Dentro de la red, `db` identifica a
-PostgreSQL y `catalog` a FastAPI. `localhost` dentro de un contenedor es ese mismo contenedor.
+Cada API tiene su Dockerfile con versiones fijadas de dependencias, usuario sin root
+y una etapa de pruebas. La web usa Nginx sin root; Node se utiliza solo en su etapa
+independiente de pruebas.
 
 ## Detener y volver a iniciar
 
 ```powershell
 docker compose down
-docker compose up -d
+docker compose up -d --wait
 ```
 
-El volumen conserva los datos al recrear contenedores. Los scripts de inicialización
-solo se ejecutan cuando el volumen está vacío. Cambiar una contraseña en `.env` no
-modifica por sí solo las credenciales de una base ya creada. Los cambios futuros
-de esquema se gestionarán con migraciones.
-
-Si se modifica el código de la web o de la API, volver a construir su imagen con
-`docker compose up --build -d`.
+El volumen mantiene productos, stock y pedidos al recrear contenedores. La migración
+vuelve a verificar sus versiones sin reiniciar los datos. Para incorporar cambios de
+código, usar `docker compose up --build -d --wait`.
 
 ## Siguientes hitos
 
-- Incorporar carrito y creación de pedidos, con sus pruebas.
 - Automatizar pruebas, análisis y publicación desde GitHub.
 - Crear infraestructura reproducible y desplegar en Kubernetes.
 - Agregar GitOps, métricas y una estrategia de despliegue progresivo.
-
-Estas capacidades son objetivos del proyecto; aún no están implementadas.
+- Incorporar control de acceso antes de permitir uso público con datos de usuarios.

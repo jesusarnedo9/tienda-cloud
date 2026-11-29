@@ -22,6 +22,7 @@ const visuals = {
 };
 let products = [];
 let loading = false;
+let reloadRequested = false;
 let detailController;
 let selectedId;
 
@@ -51,7 +52,7 @@ function isProduct(value) {
 async function requestJSON(path, externalSignal) {
   const timeout = AbortSignal.timeout(6500);
   const signal = externalSignal ? AbortSignal.any([externalSignal, timeout]) : timeout;
-  const response = await fetch(path, { headers: { Accept: "application/json" }, signal });
+  const response = await fetch(path, { cache: "no-store", headers: { Accept: "application/json" }, signal });
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   return response.json();
 }
@@ -85,6 +86,11 @@ function renderProducts() {
     const button = card.querySelector(".detail-button");
     button.setAttribute("aria-label", `Ver detalle de ${product.name}`);
     button.addEventListener("click", () => openProduct(product.id));
+    const add = card.querySelector(".add-button");
+    add.disabled = product.stock < 1;
+    add.textContent = product.stock > 0 ? "Agregar al carrito" : "Sin stock";
+    add.setAttribute("aria-label", `Agregar ${product.name} al carrito`);
+    add.addEventListener("click", () => document.dispatchEvent(new CustomEvent("cart:add", { detail: product })));
     fragment.append(card);
   }
   grid.replaceChildren(fragment);
@@ -108,7 +114,7 @@ function showSkeletons() {
 }
 
 async function loadCatalog() {
-  if (loading) return;
+  if (loading) { reloadRequested = true; return; }
   loading = true;
   refresh.disabled = true;
   grid.setAttribute("aria-busy", "true");
@@ -121,6 +127,7 @@ async function loadCatalog() {
     const result = await requestJSON("/api/products?limit=100");
     if (!Array.isArray(result) || !result.every(isProduct)) throw new Error("Invalid catalog");
     products = result;
+    document.dispatchEvent(new CustomEvent("catalog:updated", { detail: products }));
     renderProducts();
   } catch {
     grid.replaceChildren();
@@ -130,11 +137,13 @@ async function loadCatalog() {
     loading = false;
     refresh.disabled = false;
     grid.setAttribute("aria-busy", "false");
+    if (reloadRequested) { reloadRequested = false; loadCatalog(); }
   }
 }
 
 async function openProduct(id) {
   selectedId = id;
+  document.querySelector("#detail-cart-feedback").textContent = "";
   detailController?.abort();
   const controller = new AbortController();
   detailController = controller;
@@ -161,6 +170,10 @@ async function openProduct(id) {
     document.querySelector("#detail-stock").textContent = product.stock > 0
       ? `${product.stock} ${product.stock === 1 ? "unidad disponible" : "unidades disponibles"}`
       : "Sin stock";
+    const add = document.querySelector("#detail-add");
+    add.disabled = product.stock < 1;
+    add.textContent = product.stock > 0 ? "Agregar al carrito" : "Sin stock";
+    add.onclick = () => document.dispatchEvent(new CustomEvent("cart:add", { detail: product }));
     detailLoading.hidden = true;
     detailContent.hidden = false;
     dialog.setAttribute("aria-labelledby", "detail-title");
@@ -191,3 +204,5 @@ dialog.addEventListener("close", () => {
   document.body.classList.remove("dialog-open");
 });
 loadCatalog();
+
+document.addEventListener("catalog:refresh", loadCatalog);

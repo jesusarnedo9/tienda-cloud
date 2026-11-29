@@ -1,0 +1,12 @@
+# Usar siempre con un nombre de proyecto diferente al de la tienda local.
+# No publica puertos; los pedidos se crean sobre el volumen de ese proyecto aislado.
+services:
+  catalog:
+    ports: !reset []
+  orders:
+    ports: !reset []
+  web:
+    ports: !reset []
+  web-tests:
+    environment:
+      E2E_ALLOW_WRITES: isolated

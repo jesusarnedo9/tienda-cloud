@@ -9,13 +9,14 @@
   <link rel="icon" href="/assets/cloud.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/styles.css">
   <script src="/app.js" defer></script>
+  <script src="/cart.js" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#catalogo">Ir a los productos</a>
   <header class="site-header" id="inicio">
     <div class="container header-inner">
       <a class="brand" href="#inicio" aria-label="Tienda Cloud, inicio"><span class="brand-mark"><img src="/assets/cloud.svg" alt="" width="25" height="25"></span><span>Tienda<span class="brand-light">Cloud</span><span class="brand-dot">.</span></span></a>
-      <nav aria-label="Navegación principal"><a class="nav-link" href="#catalogo">El catálogo</a><a class="button button-small" href="#catalogo">Encontrá tu próximo accesorio</a></nav>
+      <nav aria-label="Navegación principal"><a class="nav-link" href="#catalogo">El catálogo</a><button id="cart-open" class="cart-trigger" type="button" aria-label="Abrir carrito"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 3h2l2.5 12h11l2-8H6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="9" cy="20" r="1.5" fill="currentColor"/><circle cx="18" cy="20" r="1.5" fill="currentColor"/></svg><span>Carrito</span><span id="cart-count" class="cart-count">0</span></button></nav>
     </div>
   </header>
 
@@ -58,8 +59,33 @@
 
   <footer class="site-footer"><div class="container footer-inner"><span class="footer-brand">Tienda Cloud<span class="brand-dot">.</span></span><p>Tecnología para tu espacio.</p><a href="#inicio">Volver al inicio</a></div></footer>
 
-  <template id="product-template"><article class="product-card"><div class="product-image"><span class="stock-badge"></span><img width="320" height="240" loading="lazy" decoding="async" alt=""></div><div class="product-body"><p class="product-category"></p><h3 class="product-name"></h3><p class="product-description"></p><div class="product-bottom"><div><span class="price-label">Precio</span><p class="product-price"></p></div><button class="detail-button" type="button">Ver detalle</button></div></div></article></template>
+  <template id="product-template"><article class="product-card"><div class="product-image"><span class="stock-badge"></span><img width="320" height="240" loading="lazy" decoding="async" alt=""></div><div class="product-body"><p class="product-category"></p><h3 class="product-name"></h3><p class="product-description"></p><div class="product-bottom"><div><span class="price-label">Precio</span><p class="product-price"></p></div><button class="detail-button" type="button">Ver detalle</button></div><button class="add-button" type="button">Agregar al carrito</button></div></article></template>
 
-  <dialog id="product-dialog" class="product-dialog" aria-labelledby="detail-title"><div class="dialog-inner"><button id="close-dialog" class="close-dialog" type="button" aria-label="Cerrar detalle"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 6 18 18M6 18 18 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button><div id="detail-loading" class="detail-message"><h2 id="loading-title">Cargando producto…</h2><p>Estamos consultando sus detalles.</p></div><div id="detail-error" class="detail-message" role="alert" hidden><h2 id="detail-error-title">No pudimos cargar este producto</h2><p>Intentá nuevamente en unos instantes.</p><button id="retry-detail" class="button" type="button">Volver a intentar</button></div><div id="detail-content" class="detail-layout" hidden><div class="detail-image"><img id="detail-image" width="400" height="320" alt=""></div><div class="detail-copy"><p id="detail-category" class="eyebrow"></p><h2 id="detail-title"></h2><p id="detail-description"></p><p id="detail-price" class="detail-price"></p><dl class="product-facts"><div><dt>Código</dt><dd id="detail-sku"></dd></div><div><dt>Disponibilidad</dt><dd id="detail-stock"></dd></div></dl><p class="detail-note">Encontrá los detalles que hacen tu espacio más tuyo.</p></div></div></div></dialog>
+  <dialog id="product-dialog" class="product-dialog" aria-labelledby="detail-title"><div class="dialog-inner"><button id="close-dialog" class="close-dialog" type="button" aria-label="Cerrar detalle"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 6 18 18M6 18 18 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button><div id="detail-loading" class="detail-message"><h2 id="loading-title">Cargando producto…</h2><p>Estamos consultando sus detalles.</p></div><div id="detail-error" class="detail-message" role="alert" hidden><h2 id="detail-error-title">No pudimos cargar este producto</h2><p>Intentá nuevamente en unos instantes.</p><button id="retry-detail" class="button" type="button">Volver a intentar</button></div><div id="detail-content" class="detail-layout" hidden><div class="detail-image"><img id="detail-image" width="400" height="320" alt=""></div><div class="detail-copy"><p id="detail-category" class="eyebrow"></p><h2 id="detail-title"></h2><p id="detail-description"></p><p id="detail-price" class="detail-price"></p><dl class="product-facts"><div><dt>Código</dt><dd id="detail-sku"></dd></div><div><dt>Disponibilidad</dt><dd id="detail-stock"></dd></div></dl><button id="detail-add" class="button detail-add" type="button">Agregar al carrito</button><p id="detail-cart-feedback" class="detail-note" role="status" aria-live="polite"></p><p class="detail-note">Encontrá los detalles que hacen tu espacio más tuyo.</p></div></div></div></dialog>
+
+  <div id="cart-toast" class="cart-toast" role="status" aria-live="polite" hidden></div>
+  <dialog id="cart-dialog" class="cart-dialog" aria-labelledby="cart-title">
+    <div class="cart-shell">
+      <div class="cart-heading"><div><p class="eyebrow">Tu selección</p><h2 id="cart-title">Tu carrito</h2></div><button id="cart-close" class="close-cart" type="button" aria-label="Cerrar carrito">✕</button></div>
+      <div id="cart-empty" class="cart-empty"><h3>Todavía hay espacio para una idea.</h3><p>Agregá un accesorio para empezar tu pedido.</p><button id="cart-explore" class="button" type="button">Explorar productos</button></div>
+      <div id="cart-content" hidden>
+        <ul id="cart-items" class="cart-items" aria-label="Productos del carrito"></ul>
+        <div class="cart-summary"><div><span>Total estimado</span><strong id="cart-total"></strong></div><p>El precio y el stock se verifican al crear el pedido.</p></div>
+        <p class="checkout-note">Este es un pedido de prueba. No se realizan pagos ni envíos.</p>
+        <button id="checkout" class="button checkout-button" type="button">Crear pedido de prueba</button>
+        <button id="cart-clear" class="cart-clear" type="button">Vaciar carrito</button>
+      </div>
+      <p id="checkout-message" class="checkout-message" role="status" aria-live="polite" hidden></p>
+      <section id="order-confirmation" class="order-confirmation" aria-labelledby="order-title" hidden>
+        <div class="order-success-symbol" aria-hidden="true">✓</div><h3 id="order-title" tabindex="-1">Tu pedido de prueba está creado.</h3>
+        <p>Registramos el pedido y descontamos las unidades del stock. No se realizó ningún pago.</p>
+        <p class="order-code-label">Número de pedido</p><code id="order-id"></code>
+        <ul id="order-lines" class="order-lines" aria-label="Detalle del pedido"></ul>
+        <div class="order-total"><span>Total registrado</span><strong id="order-total"></strong></div>
+        <button id="order-continue" class="button" type="button">Seguir explorando</button>
+      </section>
+      <button id="last-order" class="last-order" type="button" hidden>Ver último pedido</button>
+    </div>
+  </dialog>
 </body>
 </html>

@@ -12,7 +12,7 @@ services:
       - catalog_data:/var/lib/postgresql/data
       - ./db/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d tienda"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d tienda"]
       interval: 3s
       timeout: 3s
       retries: 15
@@ -22,6 +22,51 @@ services:
       resources:
         limits:
           memory: 512M
+
+  migrate:
+    image: postgres:17-alpine
+    entrypoint: ["bash", "/migrations/migrate.sh"]
+    environment:
+      PGHOST: db
+      PGPORT: "5432"
+      PGDATABASE: tienda
+      PGUSER: postgres
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Configura POSTGRES_PASSWORD en .env}
+      ORDERS_DB_PASSWORD: ${ORDERS_DB_PASSWORD:?Configura ORDERS_DB_PASSWORD en .env}
+    volumes:
+      - ./db/migrations:/migrations:ro
+    depends_on:
+      db:
+        condition: service_healthy
+
+  orders:
+    image: tienda-cloud-orders:dev
+    build:
+      context: .
+      dockerfile: services/orders/Dockerfile
+      target: runtime
+    environment:
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_NAME: tienda
+      DB_USER: orders_app
+      DB_PASSWORD: ${ORDERS_DB_PASSWORD:?Configura ORDERS_DB_PASSWORD en .env}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    ports:
+      - "127.0.0.1:${ORDERS_PORT:-8001}:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 256M
 
   catalog:
     image: tienda-cloud-catalog:dev
@@ -60,6 +105,8 @@ services:
     depends_on:
       catalog:
         condition: service_healthy
+      orders:
+        condition: service_healthy
     ports:
       - "127.0.0.1:${WEB_PORT:-8080}:8080"
     healthcheck:
@@ -86,6 +133,63 @@ services:
     depends_on:
       web:
         condition: service_healthy
+
+  test-db:
+    profiles: ["test"]
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: tienda
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: test_admin
+      CATALOG_DB_PASSWORD: test_catalog
+    volumes:
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d tienda"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+      start_period: 5s
+    deploy:
+      resources:
+        limits:
+          memory: 384M
+
+  test-migrate:
+    profiles: ["test"]
+    image: postgres:17-alpine
+    entrypoint: ["bash", "/migrations/migrate.sh"]
+    environment:
+      PGHOST: test-db
+      PGPORT: "5432"
+      PGDATABASE: tienda
+      PGUSER: postgres
+      PGPASSWORD: test_admin
+      ORDERS_DB_PASSWORD: test_orders
+    volumes:
+      - ./db/migrations:/migrations:ro
+    depends_on:
+      test-db:
+        condition: service_healthy
+
+  orders-tests:
+    profiles: ["test"]
+    image: tienda-cloud-orders:test
+    build:
+      context: .
+      dockerfile: services/orders/Dockerfile
+      target: test
+    environment:
+      DB_HOST: test-db
+      DB_PORT: "5432"
+      DB_NAME: tienda
+      DB_USER: orders_app
+      DB_PASSWORD: test_orders
+    depends_on:
+      test-migrate:
+        condition: service_completed_successfully
 
   tests:
     profiles: ["test"]
