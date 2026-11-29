@@ -199,3 +199,36 @@ test("rechaza el reporte de otra imagen aunque sea un JSON de Trivy valido", asy
   write(path.join(reports, "web.json"), read(path.join(reports, "catalog.json")));
   await assert.rejects(images.gate(directory, reports, commit, sourceUrl), /otra imagen/);
 });
+
+
+test("normaliza solo el usuario por defecto, sin perder cambios de usuario", () => {
+  const image = { Os: "linux", Architecture: "amd64", RootFS: { Layers: ["layer-one"] }, Config: { Cmd: ["postgres"] } };
+  const original = images.fingerprint(image);
+  image.Config.User = "";
+  assert.equal(images.fingerprint(image), original);
+  image.Config.User = null;
+  assert.equal(images.fingerprint(image), original);
+  image.Config.User = "10001:10001";
+  assert.notEqual(images.fingerprint(image), original);
+});
+
+test("acepta el User vacio de Docker frente al campo omitido por Trivy y al volver a cargar", async t => {
+  const { directory, reports } = fixture(t);
+  const inspectFile = path.join(directory, "postgres.inspect.json");
+  const inspected = read(inspectFile);
+  inspected[0].Config.User = "";
+  write(inspectFile, inspected);
+  const reportFile = path.join(reports, "postgres.json");
+  const report = read(reportFile);
+  delete report.Metadata.ImageConfig.config.User;
+  write(reportFile, report);
+  await images.create(directory, commit, sourceUrl);
+  const result = await images.gate(directory, reports, commit, sourceUrl);
+  assert.equal(result.allowed, true);
+  delete inspected[0].Config.User;
+  write(inspectFile, inspected);
+  await images.verifyLoaded(directory, "postgres", inspectFile, commit, sourceUrl);
+  inspected[0].Config.User = "10001:10001";
+  write(inspectFile, inspected);
+  await assert.rejects(images.verifyLoaded(directory, "postgres", inspectFile, commit, sourceUrl), /contenido cargado/);
+});

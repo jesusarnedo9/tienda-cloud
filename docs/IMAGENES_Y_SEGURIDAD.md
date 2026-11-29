@@ -35,6 +35,18 @@ La referencia para desplegar queda registrada con `@sha256:...`.
 de catálogo, pedidos, web y PostgreSQL oficial. En este flujo el runner prueba Linux/amd64;
 el despliegue posterior debe respetar la plataforma registrada.
 
+## Compatibilidad de la comparación
+
+Al inspeccionar una imagen sin `USER`, algunos motores Docker incluyen `User: ""`,
+mientras que el archivo OCI y Trivy omiten el campo. Las dos formas representan el
+mismo usuario por defecto. El comparador normaliza únicamente ese caso antes de
+calcular la huella; sigue rechazando otro usuario, otras capas o cambios de configuración.
+
+Detectamos esta diferencia en la primera ejecución del pull request en GitHub. El error
+`El reporte de postgres pertenece a otra imagen` era de nuestro comparador, no una
+diferencia real de las capas. Lo reprodujimos con los artifacts de esa ejecución y
+agregamos pruebas para el campo vacío, el campo omitido y un cambio real de usuario.
+
 ## Política de vulnerabilidades
 
 Trivy escanea paquetes del sistema y dependencias que reconoce dentro de cada imagen.

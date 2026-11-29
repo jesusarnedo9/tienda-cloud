@@ -20,6 +20,9 @@ function stable(value) {
 function fingerprint(image) {
   const fields = ["Env", "Cmd", "Entrypoint", "WorkingDir", "User", "Labels", "ExposedPorts", "Volumes", "StopSignal", "Healthcheck", "Shell", "OnBuild"];
   const config = Object.fromEntries(fields.map(key => [key, image.Config?.[key] ?? null]));
+  // Docker puede agregar User: "" al inspeccionar una imagen sin USER.
+  // OCI/Trivy omiten ese campo. Ambos indican el mismo usuario por defecto.
+  if (config.User === "") config.User = null;
   const payload = { os: image.Os, architecture: image.Architecture, variant: image.Variant ?? null, layers: image.RootFS?.Layers, config };
   return crypto.createHash("sha256").update(JSON.stringify(stable(payload))).digest("hex");
 }
