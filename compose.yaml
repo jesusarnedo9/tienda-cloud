@@ -1,0 +1,73 @@
+name: tienda-cloud
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: tienda
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Copia .env.example a .env}
+      CATALOG_DB_PASSWORD: ${CATALOG_DB_PASSWORD:?Configura CATALOG_DB_PASSWORD en .env}
+    volumes:
+      - catalog_data:/var/lib/postgresql/data
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d tienda"]
+      interval: 3s
+      timeout: 3s
+      retries: 15
+      start_period: 10s
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+
+  catalog:
+    image: tienda-cloud-catalog:dev
+    build:
+      context: .
+      dockerfile: services/catalog/Dockerfile
+      target: runtime
+    environment:
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_NAME: tienda
+      DB_USER: catalog_app
+      DB_PASSWORD: ${CATALOG_DB_PASSWORD:?Configura CATALOG_DB_PASSWORD en .env}
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${CATALOG_PORT:-8000}:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+
+  tests:
+    profiles: ["test"]
+    image: tienda-cloud-catalog:test
+    build:
+      context: .
+      dockerfile: services/catalog/Dockerfile
+      target: test
+    environment:
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_NAME: tienda
+      DB_USER: catalog_app
+      DB_PASSWORD: ${CATALOG_DB_PASSWORD:?Configura CATALOG_DB_PASSWORD en .env}
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  catalog_data:
