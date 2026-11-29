@@ -217,7 +217,7 @@ flowchart LR
 ```
 
 1. **Validar:** sintaxis, Hadolint, ShellCheck, Actionlint, pruebas de integridad y
-   manifiestos Kubernetes con Kubeconform y referencias fijadas a la release, más validación de Terraform con mocks.
+   manifiestos Kubernetes con Kubeconform y referencias fijadas a la release, más validación de Terraform con mocks y del arranque de K3s sin acceso a AWS.
 2. **Pruebas:** construye la aplicación, ejecuta sus pruebas y exporta las cuatro imágenes
    de ejecución que se usaron: catálogo, pedidos, web y PostgreSQL.
 3. **Seguridad:** verifica los archivos recibidos, escanea esas imágenes con Trivy y genera
@@ -300,10 +300,16 @@ esto evita lecturas muy lentas de archivos comprimidos desde Windows.
 
 ## Infraestructura del laboratorio
 
-`infra/aws-lab` define una red y nodos EC2 para el siguiente despliegue. Se validó con
-cinco planes simulados, sin credenciales ni recursos reales. La [guía de Terraform](infra/aws-lab/README.md)
-explica los archivos, la renovación de credenciales temporales y la preparación del plan.
-Todavía falta verificar permisos y cuotas de la sesión antes de crear la infraestructura.
+`infra/aws-lab` define la red y los nodos EC2. El primer `apply` en AWS Academy creó
+16 recursos: la base incluye un servidor y un worker. También hay cinco planes
+simulados para comprobar la configuración sin credenciales ni recursos reales.
+
+La [guía de Terraform y K3s](infra/aws-lab/README.md) explica la preparación de la sesión,
+el plan y la instalación posterior de Kubernetes con `scripts/aws_k3s.py`. Ese ayudante
+comprueba la identidad SSH contra el registro de AWS y une los nodos por la red privada.
+Tiene 25 pruebas locales; el resultado de esas pruebas no se presenta como un clúster
+real ya verificado. La evidencia de la aplicación de Terraform está en
+[el registro del primer entorno AWS](docs/evidence/aws-foundation-2026-11-29.json).
 
 ## Archivos principales
 
@@ -325,6 +331,9 @@ Todavía falta verificar permisos y cuotas de la sesión antes de crear la infra
 | `infra/aws-lab/` | Red, instancias y pruebas simuladas de Terraform. |
 | `scripts/aws-lab-session.sh` | Carga credenciales temporales en la terminal, sin escribirlas en archivos. |
 | `scripts/aws-lab-plan.sh` | Comprueba la sesión y genera un plan para revisar. |
+| `scripts/aws_k3s.py` | Instala K3s en el inventario aplicado y comprueba la identidad de los nodos. |
+| `scripts/remote/aws_k3s_node.py` | Configura cada nodo, valida descargas y conserva los tokens fuera de Terraform. |
+| `scripts/check-bootstrap.sh` | Prueba el arranque y sus controles sin red ni credenciales. |
 | `scripts/check-terraform.sh` | Valida Terraform con mocks, sin acceso a AWS. |
 | `compose.yaml` | Servicios, dependencias, volumen, puertos y perfil de pruebas. |
 | `.env.example` | Plantilla local de contraseñas y puertos. |
@@ -358,6 +367,6 @@ código, usar `docker compose up --build -d --wait`.
 ## Siguientes hitos
 
 - Incorporar análisis estático de código y ampliar los controles de seguridad.
-- Crear infraestructura reproducible en AWS con Terraform y adaptar el despliegue Kubernetes al laboratorio.
+- Verificar K3s en las instancias creadas con Terraform y desplegar allí la tienda.
 - Agregar GitOps, métricas y una estrategia de despliegue progresivo.
 - Incorporar control de acceso antes de permitir uso público con datos de usuarios.
