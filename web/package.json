@@ -1,0 +1,8 @@
+{
+  "name": "tienda-cloud-web-tests",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Pruebas del catalogo servido por Nginx",
+  "scripts": { "test": "node --test tests/catalog.dom.cjs" },
+  "devDependencies": { "jsdom": "^27.0.0" }
+}
