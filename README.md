@@ -8,9 +8,9 @@ Incluye un workflow de GitHub Actions con pruebas, escaneo de imágenes y public
 en GHCR. También tiene un despliegue local en Kubernetes, con réplicas, migraciones y
 almacenamiento persistente. Terraform ya creó la red y dos instancias en AWS Academy,
 y ambos nodos quedaron listos con K3s. La tienda pasó su primer despliegue y chequeo
-de pedido dentro de AWS. La instalacion inicial de Argo CD ya se probo en local;
-su primera sincronizacion desde Git en AWS es el siguiente paso. Despues vendran
-observabilidad y entregas progresivas.
+de pedido dentro de AWS. Argo CD ya completo su primer sync manual desde Git en
+AWS, con estado `Synced` y `Healthy`. Los siguientes hitos son observabilidad y
+entregas progresivas.
 
 ## Qué funciona
 
@@ -347,16 +347,22 @@ en la [guía del laboratorio](infra/aws-lab/README.md).
 
 ## GitOps: primera integracion
 
-Argo CD administrara las APIs, la web y su configuracion a partir de Git. El primer
+Argo CD administra las APIs, la web y su configuracion a partir de Git. El primer
 alcance conserva la DB y las migraciones con su preparacion actual. La sincronizacion
 es manual y el ayudante comprueba la pipeline del commit actual de `main` antes de
 solicitarla. Las imagenes siguen fijadas por digest; publicar otra imagen en GHCR
 requiere elegir su referencia en un PR para que cambie el despliegue.
 
 La instalacion de Argo CD `v3.6.3` paso una prueba real en kind, incluyendo login,
-permisos efectivos y conservacion de claves al repetirla. Todavia falta publicarla y
-hacer la primera sincronizacion desde Git en AWS. La [guia de GitOps](docs/GITOPS.md)
-explica las responsabilidades, el acceso por tunel y como interpretar el estado.
+permisos efectivos y conservacion de claves al repetirla. El 30 de noviembre se completo
+el primer sync manual en AWS desde el commit con CI aprobada: `Synced`, `Healthy` y
+`Succeeded`. La web y el catalogo siguieron respondiendo desde la computadora del
+operador. La [evidencia de AWS](docs/evidence/argocd-aws-2026-11-30.json) y la
+[guia de GitOps](docs/GITOPS.md) detallan el alcance y como interpretar el estado.
+
+El panel de AWS tambien se abrio por un tunel SSH y mostro el mismo commit sincronizado.
+
+![Primer sync manual de Argo CD en AWS](docs/evidence/argocd-aws-status-2026-11-30.png)
 
 ## Archivos principales
 
@@ -422,5 +428,5 @@ código, usar `docker compose up --build -d --wait`.
 
 - Incorporar análisis estático de código y ampliar los controles de seguridad.
 - Incorporar TLS con una configuración reproducible para el acceso desde nuestra computadora.
-- Completar la primera sincronizacion GitOps en AWS y agregar metricas y entregas progresivas.
+- Agregar metricas y entregas progresivas sobre el flujo GitOps que ya funciona.
 - Incorporar control de acceso antes de permitir uso público con datos de usuarios.

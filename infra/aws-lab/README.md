@@ -461,8 +461,10 @@ reales de la cuenta. Esa información se revisa con el laboratorio activo.
 La [guia de Argo CD](../../docs/GITOPS.md) describe la adopcion de los recursos de
 aplicacion. La base y las migraciones mantienen su preparacion actual. Una vez que
 la Application existe, el despliegue manual se detiene para evitar competir con Argo;
-los cambios se sincronizan desde Git. La primera instalacion de Argo se probo en local,
-y la sincronizacion real desde Git en AWS queda pendiente de publicar este hito.
+los cambios se sincronizan desde Git. La instalacion se probo primero en local y
+el primer sync manual real en AWS termino `Synced`, `Healthy` y `Succeeded`. La
+[evidencia de GitOps en AWS](../../docs/evidence/argocd-aws-2026-11-30.json) registra
+el commit con CI aprobada y la comprobacion externa posterior.
 
 ## Referencias
 

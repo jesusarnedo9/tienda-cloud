@@ -172,9 +172,35 @@ la clave de administrador.
   credenciales de Argo y el UID del PVC de la tienda.
 
 La [evidencia local](evidence/argocd-install-local-2026-11-30.json) registra esos resultados.
-Todavia no se hizo un sync desde Git ni se instalo Argo en AWS: esos pasos requieren
-publicar este cambio. El estado de conexion del cluster sin Application se registro
-como `Unknown`; no se presenta como una sincronizacion exitosa.
+Despues de publicar el cambio tambien comprobamos la comparacion local con Git,
+sin solicitar un sync. La [evidencia de comparacion](evidence/argocd-compare-local-2026-11-30.json)
+registra la revision obtenida y la ausencia de condiciones de error.
+
+En AWS, el operador instalo Argo y completo el primer sync manual el 30 de noviembre:
+`Synced`, `Healthy`, operacion `Succeeded` y sin condiciones de error, sobre el commit
+`cc2b6b55975c75f33b8e56b0453f337af3f334de`, cuya CI estaba aprobada. Desde su computadora
+la web respondio HTTP 200, salud `ok` y cinco productos. La [evidencia de AWS](evidence/argocd-aws-2026-11-30.json)
+separa la salida del operador de las consultas externas. El primer `Unknown` fue una
+lectura sin comparacion terminada; no se presenta como un fallo de instalacion. El
+acceso a la UI de AWS por tunel tambien se comprobo: las capturas muestran `Healthy`,
+`Synced`, `Sync OK` y la sincronizacion automatica desactivada. La [tarjeta de la
+aplicacion](evidence/argocd-aws-card-2026-11-30.png) identifica el repositorio y el path.
+
+![Estado de Argo CD en AWS despues del primer sync](evidence/argocd-aws-status-2026-11-30.png)
+
+## Primer cambio desde Git: tercera replica de la web
+
+El primer sync adopto recursos que ya existian. Para comprobar un cambio concreto,
+el overlay GitOps ahora declara tres replicas de `web`; el overlay de arranque mantiene
+dos. Las APIs siguen con dos replicas y PostgreSQL con una. Al mergear este cambio,
+Argo debe mostrar `OutOfSync` hasta que solicitemos otro sync manual.
+
+Despues del sync, el resultado esperado es un Deployment `web` con tres replicas
+listas, `Synced` y `Healthy`. La tercera replica no agrega capacidad de nodos: usa los
+recursos disponibles de las dos EC2. Tampoco es autoescalado por carga.
+
+Este cambio esta preparado en Git; todavia falta publicarlo y comprobarlo en AWS.
+Las capturas anteriores corresponden al primer sync, antes de esta modificacion.
 
 ## Referencias
 

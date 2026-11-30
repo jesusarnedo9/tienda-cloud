@@ -1,0 +1,55 @@
+{
+  "date": "2026-11-30",
+  "source": "Salida de aws_argocd.py compartida por el operador desde AWS Academy; pipeline consultada en GitHub y comprobacion HTTP realizada desde su computadora.",
+  "origin": "http://100.56.247.191",
+  "argocd_installation": {
+    "installer_version": "v3.6.3",
+    "registered_at_reported": "2026-11-30T15:58:24Z",
+    "initial_sync_status": "Unknown",
+    "initial_health_status": "Unknown"
+  },
+  "operator_reported_sync": {
+    "checked_at": "2026-11-30T16:04:18Z",
+    "application_exists": true,
+    "application": "tienda-cloud",
+    "sync": "Synced",
+    "health": "Healthy",
+    "revision": "cc2b6b55975c75f33b8e56b0453f337af3f334de",
+    "operation_phase": "Succeeded",
+    "conditions": []
+  },
+  "ci_verified": {
+    "run_id": 46455820721,
+    "url": "https://github.com/jesusarnedo9/tienda-cloud/actions/runs/46455820721",
+    "conclusion": "success",
+    "head_sha": "cc2b6b55975c75f33b8e56b0453f337af3f334de"
+  },
+  "external_http_after_sync": {
+    "checked_at": "2026-11-30T16:05:23Z",
+    "web_status": 200,
+    "health_status": "ok",
+    "catalog_count": 5
+  },
+  "scope": "Primer sync manual real de los nueve recursos de aplicaciones desde Git. DB, credenciales y migraciones conservan su preparacion previa.",
+  "limitations": [
+    "La comprobacion externa posterior al sync fue de lectura; no creo otro pedido.",
+    "Synced y Healthy reflejan el estado de los recursos administrados; no sustituyen pruebas funcionales completas."
+  ],
+  "ui_evidence": {
+    "date": "2026-11-30",
+    "source": "Capturas compartidas por el operador despues de abrir el panel por el tunel indicado.",
+    "screenshots": [
+      "argocd-aws-card-2026-11-30.png",
+      "argocd-aws-status-2026-11-30.png"
+    ],
+    "application": "tienda-cloud",
+    "project": "tienda-cloud",
+    "path": "deploy/kubernetes/gitops",
+    "target_revision": "main",
+    "displayed_revision": "cc2b6b5",
+    "health": "Healthy",
+    "sync": "Synced",
+    "last_sync": "Sync OK",
+    "auto_sync_enabled": false
+  }
+}
