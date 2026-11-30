@@ -1,0 +1,10 @@
+{
+  "checked_at": "2026-11-30T16:00:25.303558+00:00",
+  "environment": "kind local",
+  "revision": "cc2b6b55975c75f33b8e56b0453f337af3f334de",
+  "sync_status": "OutOfSync",
+  "conditions": [],
+  "git_fetch_and_render_succeeded": true,
+  "sync_requested": false,
+  "application_resources_applied": false
+}
