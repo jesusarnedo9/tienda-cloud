@@ -21,3 +21,6 @@ output/
 *.tfvars.json
 *.tfplan
 crash.log
+
+# Exportacion privada del estado, incluso si se copia al repo por error
+terraform-estado*.json

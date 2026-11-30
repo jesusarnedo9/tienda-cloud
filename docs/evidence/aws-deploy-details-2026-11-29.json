@@ -1,0 +1,97 @@
+{
+  "checked_at": "2026-11-29T20:35:20Z",
+  "release_commit": "450f9e55887a3fb05cba3c7128f448f622204181",
+  "scope": "HTTP desde el servidor EC2 hacia el Service web del cluster; no es una prueba de acceso desde Internet.",
+  "nodes": [
+    {
+      "name": "tienda-cloud-lab-server",
+      "version": "v1.36.6+k3s1"
+    },
+    {
+      "name": "tienda-cloud-lab-worker-1",
+      "version": "v1.36.6+k3s1"
+    }
+  ],
+  "pods": [
+    {
+      "name": "catalog-6dd5bcf845-24r9f",
+      "node": "tienda-cloud-lab-worker-1",
+      "phase": "Running",
+      "images": [
+        "ghcr.io/jesusarnedo9/tienda-cloud-catalog@sha256:397f30aa25490008a2236ec211e16393222dc96a56690a232a2b500a4e0e958f"
+      ]
+    },
+    {
+      "name": "catalog-6dd5bcf845-qvsvb",
+      "node": "tienda-cloud-lab-server",
+      "phase": "Running",
+      "images": [
+        "ghcr.io/jesusarnedo9/tienda-cloud-catalog@sha256:397f30aa25490008a2236ec211e16393222dc96a56690a232a2b500a4e0e958f"
+      ]
+    },
+    {
+      "name": "db-0",
+      "node": "tienda-cloud-lab-worker-1",
+      "phase": "Running",
+      "images": [
+        "docker.io/library/postgres@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73"
+      ]
+    },
+    {
+      "name": "migrate-s8hdv",
+      "node": "tienda-cloud-lab-worker-1",
+      "phase": "Succeeded",
+      "images": [
+        "docker.io/library/postgres@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73"
+      ]
+    },
+    {
+      "name": "orders-859d977f59-sh2xv",
+      "node": "tienda-cloud-lab-server",
+      "phase": "Running",
+      "images": [
+        "ghcr.io/jesusarnedo9/tienda-cloud-orders@sha256:2c0fdaaa4b95c3fa72853e9063922070862ea16de5948cd6d2055b7912357157"
+      ]
+    },
+    {
+      "name": "orders-859d977f59-wcbqt",
+      "node": "tienda-cloud-lab-worker-1",
+      "phase": "Running",
+      "images": [
+        "ghcr.io/jesusarnedo9/tienda-cloud-orders@sha256:2c0fdaaa4b95c3fa72853e9063922070862ea16de5948cd6d2055b7912357157"
+      ]
+    },
+    {
+      "name": "web-75d6b77fcf-4lvm7",
+      "node": "tienda-cloud-lab-worker-1",
+      "phase": "Running",
+      "images": [
+        "ghcr.io/jesusarnedo9/tienda-cloud-web@sha256:662088b36be7e35b1789ccc88501e8ea59c617a291601374e00a0dcf41325646"
+      ]
+    },
+    {
+      "name": "web-75d6b77fcf-k57pk",
+      "node": "tienda-cloud-lab-server",
+      "phase": "Running",
+      "images": [
+        "ghcr.io/jesusarnedo9/tienda-cloud-web@sha256:662088b36be7e35b1789ccc88501e8ea59c617a291601374e00a0dcf41325646"
+      ]
+    }
+  ],
+  "smoke": {
+    "order_id": "fedbb162-c6fc-4230-ad21-3972db80fc9e",
+    "product_id": 2,
+    "stock_before": 35,
+    "stock_after": 34,
+    "creation_status": 201,
+    "creation_retried": false,
+    "checks": [
+      "web_200",
+      "catalog",
+      "order_201",
+      "order_saved",
+      "retry_200_same_order",
+      "stock_once"
+    ]
+  }
+}

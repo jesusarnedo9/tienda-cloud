@@ -12,7 +12,9 @@ K3s también se instaló y se comprobó en esa sesión: el servidor y el worker 
 registra la salida compartida por el operador. El despliegue de la aplicación se
 comprobó después en esa misma sesión: el operador confirmó el PVC `Bound`, la migración
 `Complete` y el mensaje final de despliegue y chequeo correcto. La [evidencia de AWS](../../docs/evidence/aws-deploy-2026-11-29.json)
-registra el alcance de esa comprobación; el acceso desde Internet se verifica aparte.
+registra el alcance de esa comprobación. Después se autorizó la IP del operador y
+se comprobó el acceso externo a la web y al catálogo; quedó registrado en la
+[evidencia de acceso web](../../docs/evidence/aws-web-2026-11-29.json).
 
 ## Qué define
 
@@ -62,6 +64,59 @@ Al pegar cada valor no aparece texto; es normal. Pegar solamente el valor, sin e
 `aws_access_key_id=`, sin comillas y sin el bloque completo de las tres credenciales.
 El comando final es `aws sts get-caller-identity`: muestra la cuenta y el principal,
 no devuelve las claves. No copiar las credenciales al chat ni al repositorio.
+
+## Repetir la sesión con un solo ayudante
+
+El flujo recomendado desde la terminal Linux del laboratorio es:
+
+1. Actualizar las tres credenciales en `work/.aws/credentials` desde `Cloud Access → AWS CLI → Show`.
+2. En `Files`, crear `sesion-actual.pem` dentro de `work` y pegar la clave completa de
+   `Cloud Access → SSH key → Show`. En la terminal queda como `~/sesion-actual.pem`.
+   No usar la PEM de una sesión anterior: `labsuser.pem` quedó desactualizada en nuestra primera prueba.
+3. Descargar o actualizar el repositorio y entrar en `tienda-cloud`.
+4. Obtener la IPv4 pública de nuestra computadora en PowerShell:
+
+   ```powershell
+   Invoke-RestMethod https://checkip.amazonaws.com
+   ```
+
+5. En el laboratorio, reemplazar `IP_PUBLICA_PC` por ese valor y ejecutar:
+
+   ```bash
+   python3 scripts/aws_session.py --web-ip IP_PUBLICA_PC --apply
+   ```
+
+El ayudante verifica la cuenta y compara la huella de la PEM con los pares de claves de
+AWS. Así detecta una clave de otra sesión antes de crear las instancias. Si la misma
+clave está registrada con varios nombres, se elige uno con `--key-pair NOMBRE`.
+`--key RUTA` permite usar otra ubicación; el valor predeterminado es `~/sesion-actual.pem`.
+
+Después prepara el plan, aplica la infraestructura, instala K3s, despliega la tienda y
+comprueba un pedido y su reintento. Recién después habilita HTTP desde nuestra IP /32.
+Las credenciales de AWS se quedan en la terminal del laboratorio; las imágenes se
+reutilizan desde GHCR por digest. No se construyen imágenes en las instancias.
+
+Para revisar primero, ejecutar el mismo comando sin `--apply`: consulta AWS y guarda
+el plan sin crear recursos. Con `--apply` vuelve a planificar y comprueba el nuevo plan
+antes de aplicarlo. El control admite los recursos previstos y cambios de reglas de IP,
+pero se detiene si el plan elimina o reemplaza máquinas, red u otros recursos de base.
+Es una protección para este flujo concreto, no una política general de seguridad de Terraform.
+
+También se detiene si encuentra una VPC del proyecto sin su estado local. En ese caso
+hay que recuperar el respaldo de esa cuenta; no se debe crear otra base ni copiar un
+estado de otra cuenta. Si los recursos y el estado siguen presentes, se puede repetir
+el comando: los ayudantes conservan los datos y las credenciales existentes. Cada
+chequeo funcional crea un pedido de prueba y consume una unidad ficticia.
+
+Después de intentar aplicar, exporta el estado incluso si falla K3s o el despliegue.
+Deja una copia fechada en `output/aws/backups` y otra descargable en `work`, fuera del
+repositorio. Los pasos que fallan detienen los siguientes; no se anuncia un despliegue
+correcto si el chequeo no terminó. Un fallo del respaldo también se informa.
+
+El recorrido unificado pasó sus pruebas locales con respuestas simuladas y comprobamos
+el cálculo RSA con una clave descartable. Todavía falta ejecutarlo completo en una
+nueva sesión de AWS. Los pasos individuales ya se comprobaron el 29 de noviembre.
+Las secciones siguientes explican esos pasos por separado para entenderlos o diagnosticar errores.
 
 ## Preparar un plan
 
@@ -288,6 +343,29 @@ PostgreSQL utiliza el almacenamiento local de K3s. El PVC conserva datos al recr
 pod sobre el mismo almacenamiento; no ofrece una base replicada, migración transparente
 entre nodos ni respaldo fuera de la sesión. El clúster tiene un solo control plane.
 
+## Cerrar una sesión
+
+Las imágenes publicadas quedan en GHCR y el código en Git. La continuidad de las
+máquinas y de los archivos del laboratorio depende de su política de cierre. El ayudante
+unificado ya deja los archivos de descarga. Para actualizarlos después de otros cambios,
+desde `tienda-cloud`:
+
+```bash
+python3 scripts/aws_session.py --backup
+```
+
+Esta opción solo exporta el estado y copia el último resumen disponible; no consulta AWS
+ni cambia recursos. Necesita el Terraform instalado y el backend ya inicializado.
+Los archivos se llaman `terraform-estado.json` y `resumen-despliegue.json`; quedan en
+`work`, fuera del repositorio, para descargarlos desde Files. También se conserva una
+copia fechada dentro de `output/aws/backups`.
+
+El estado es privado y no se agrega a Git. El resumen no contiene credenciales, pero
+su fecha indica cuándo se hizo el chequeo: si el arranque falló antes, puede seguir
+siendo el resumen anterior. Un respaldo del estado de Terraform no respalda los pedidos,
+el volumen de PostgreSQL ni las contraseñas del servidor. No publicar la PEM ni el
+archivo de credenciales de AWS. Descargar los archivos antes de cerrar el laboratorio.
+
 ## Estado y sesiones
 
 Terraform necesita su estado para saber qué recursos administra. `apply` crea o actualiza
@@ -313,7 +391,7 @@ conjunto inicial, uso de clave existente, cifrado, IMDSv2, reglas internas, opci
 un nodo y rechazo de CIDR abierto, clave ausente y un número excesivo de workers. También comprueban que la web esté cerrada por defecto,
 que la regla opcional use HTTP y /32 y que se rechace el acceso web abierto a Internet.
 
-Los ayudantes de AWS tienen además 59 pruebas aisladas:
+Los ayudantes de AWS tienen además 75 pruebas aisladas:
 
 ```powershell
 & 'C:\Program Files\Git\bin\bash.exe' scripts/check-bootstrap.sh
@@ -324,7 +402,9 @@ huellas, claves sustituidas o malformadas, inventarios ajenos,
 protección del token, descargas alteradas, espera de arranque y reejecución. También
 verifican el paquete público, la conservación de contraseñas, la protección del PVC y
 el chequeo de pedido e idempotencia contra un servidor HTTP de prueba. El guard del
-plan web rechaza cambios ajenos a esa regla antes de ejecutar un apply. Usan un
+plan web rechaza cambios ajenos a esa regla antes de ejecutar un apply. Las pruebas
+del recorrido unificado cubren PEM incorrecta, cuenta y estado ajenos, reemplazos no
+permitidos, orden de los pasos, parada ante errores y respaldo privado. Usan un
 contenedor sin red con solo los scripts montados en lectura. No conectan con AWS ni
 con un servidor SSH real. Estas comprobaciones forman parte de `scripts/ci.sh check`.
 

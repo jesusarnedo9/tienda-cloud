@@ -1,0 +1,23 @@
+{
+  "date": "2026-11-29",
+  "source": "Salida de aws_web.py y captura del navegador compartidas por el operador; consultas HTTP externas realizadas desde su computadora.",
+  "origin": "http://35.175.115.150",
+  "reported_terraform_apply": {
+    "added": 1,
+    "changed": 0,
+    "destroyed": 0
+  },
+  "browser_screenshot": "aws-web-2026-11-29.png",
+  "external_http_check": {
+    "checked_at": "2026-11-29T20:46:21.9667611Z",
+    "web_status": 200,
+    "health_status": "ok",
+    "catalog_returned_data": true
+  },
+  "access_scope": "Regla TCP 80 limitada a la IPv4 /32 autorizada del operador.",
+  "limitations": [
+    "HTTP sin TLS en esta etapa.",
+    "La comprobacion externa hizo consultas de lectura; el pedido y su idempotencia se comprobaron dentro del cluster.",
+    "La instancia pertenece a una sesion temporal del laboratorio."
+  ]
+}

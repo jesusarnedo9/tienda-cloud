@@ -16,7 +16,8 @@ import sys
 import time
 
 ROOT = Path(__file__).resolve().parent.parent
-READ_ACTIONS = {('sts', 'get-caller-identity'), ('ec2', 'describe-instances'), ('ec2', 'get-console-output')}
+READ_ACTIONS = {('sts', 'get-caller-identity'), ('ec2', 'describe-instances'), ('ec2', 'get-console-output'),
+                ('ec2', 'describe-key-pairs'), ('ec2', 'describe-vpcs')}
 
 
 def console_fingerprint(output):

@@ -316,10 +316,31 @@ y [los dos nodos listos](docs/evidence/aws-k3s-2026-11-29.json), según las sali
 imágenes verificadas, con dos réplicas por aplicación. Comprueba un pedido por HTTP y
 su idempotencia dentro del clúster. El operador confirmó el despliegue exitoso, el PVC
 `Bound` y la migración `Complete`; quedó registrado en la [evidencia de AWS](docs/evidence/aws-deploy-2026-11-29.json).
-El conjunto de ayudantes tiene 59 pruebas locales, además de ocho planes simulados.
-El acceso web se habilita por separado con `scripts/aws_web.py`, solo para una IP /32. El ayudante de despliegue se
+El conjunto de ayudantes tiene 75 pruebas locales, además de ocho planes simulados.
+El [resumen recuperado de esa sesión](docs/evidence/aws-deploy-details-2026-11-29.json)
+registra un pedido HTTP 201, su reintento con el mismo ID y el stock de 35 a 34.
+El acceso web se habilitó con `scripts/aws_web.py`, solo para una IP /32. La web, su
+salud y el catálogo respondieron desde la computadora del operador; la [evidencia del
+acceso externo](docs/evidence/aws-web-2026-11-29.json) incluye su captura del navegador. El ayudante de despliegue se
 probó contra un namespace temporal del clúster local: conservó credenciales, PVC,
 pedido y stock al ejecutarlo otra vez. [Registro de esa prueba local](docs/evidence/aws-deploy-local-check-2026-11-29.json).
+
+Para repetir la sesión desde la terminal Linux del laboratorio, `scripts/aws_session.py`
+reúne el plan, Terraform, K3s, el despliegue, el chequeo funcional y el acceso web /32.
+Antes hay que actualizar las credenciales temporales y crear `~/sesion-actual.pem`
+con la clave vigente. Reemplazar `IP_PUBLICA_PC` por la IP pública de nuestra computadora:
+
+```bash
+python3 scripts/aws_session.py --web-ip IP_PUBLICA_PC --apply
+```
+
+Sin `--apply` solo prepara y comprueba el plan. El ayudante compara la PEM con AWS
+antes de crear recursos y se detiene si encuentra una VPC propia sin su estado o si el
+plan intenta eliminar o reemplazar máquinas o red existentes. Al terminar, incluso si
+falla un paso posterior al apply, intenta exportar el estado privado para descargarlo.
+Este recorrido unificado pasó las pruebas locales; su ejecución completa en una nueva
+sesión de AWS todavía está pendiente. Los pasos individuales sí se probaron en la
+sesión del 29 de noviembre. Los detalles están en la [guía del laboratorio](infra/aws-lab/README.md).
 
 ## Archivos principales
 
@@ -341,6 +362,7 @@ pedido y stock al ejecutarlo otra vez. [Registro de esa prueba local](docs/evide
 | `infra/aws-lab/` | Red, instancias y pruebas simuladas de Terraform. |
 | `scripts/aws-lab-session.sh` | Carga credenciales temporales en la terminal, sin escribirlas en archivos. |
 | `scripts/aws-lab-plan.sh` | Comprueba la sesión y genera un plan para revisar. |
+| `scripts/aws_session.py` | Reúne los pasos de una sesión, verifica la PEM y exporta el respaldo privado. |
 | `scripts/aws_k3s.py` | Instala K3s en el inventario aplicado y comprueba la identidad de los nodos. |
 | `scripts/remote/aws_k3s_node.py` | Configura cada nodo, valida descargas y conserva los tokens fuera de Terraform. |
 | `scripts/aws_deploy.py` | Despliega y consulta la tienda usando el inventario y SSH verificados. |
@@ -380,6 +402,6 @@ código, usar `docker compose up --build -d --wait`.
 ## Siguientes hitos
 
 - Incorporar análisis estático de código y ampliar los controles de seguridad.
-- Verificar el acceso desde nuestra computadora e incorporar TLS con una configuración reproducible.
+- Incorporar TLS con una configuración reproducible para el acceso desde nuestra computadora.
 - Agregar GitOps, métricas y una estrategia de despliegue progresivo.
 - Incorporar control de acceso antes de permitir uso público con datos de usuarios.
