@@ -199,8 +199,13 @@ Despues del sync, el resultado esperado es un Deployment `web` con tres replicas
 listas, `Synced` y `Healthy`. La tercera replica no agrega capacidad de nodos: usa los
 recursos disponibles de las dos EC2. Tampoco es autoescalado por carga.
 
-Este cambio esta preparado en Git; todavia falta publicarlo y comprobarlo en AWS.
-Las capturas anteriores corresponden al primer sync, antes de esta modificacion.
+El cambio se publico y se comprobo en AWS el 30 de noviembre. Argo completo el sync
+del commit `6fabb3beb6d5085bd63707371398b37787211262`: `Synced`, `Healthy` y `Succeeded`.
+La consulta directa encontro `web` con 3 replicas actualizadas, listas y disponibles;
+`catalog` y `orders` mantuvieron 2. La web respondio HTTP 200 y cinco productos. La
+[evidencia del cambio de replicas](evidence/argocd-web-scale-2026-11-30.json) conserva
+el resumen original y esas comprobaciones. Las capturas anteriores corresponden al
+primer sync, antes de esta modificacion.
 
 ## Referencias
 

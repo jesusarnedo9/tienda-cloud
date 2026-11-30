@@ -427,7 +427,7 @@ conjunto inicial, uso de clave existente, cifrado, IMDSv2, reglas internas, opci
 un nodo y rechazo de CIDR abierto, clave ausente y un número excesivo de workers. También comprueban que la web esté cerrada por defecto,
 que la regla opcional use HTTP y /32 y que se rechace el acceso web abierto a Internet.
 
-Los ayudantes de AWS tienen además 105 pruebas aisladas:
+Los ayudantes de AWS tienen además 118 pruebas aisladas:
 
 ```powershell
 & 'C:\Program Files\Git\bin\bash.exe' scripts/check-bootstrap.sh

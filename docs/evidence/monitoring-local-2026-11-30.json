@@ -1,0 +1,13 @@
+{
+  "checked_at": "2026-11-30T17:17:59Z",
+  "nodes_with_metrics": 1,
+  "web_desired_replicas": 2,
+  "web_available_replicas_in_prometheus": 2,
+  "container_memory_series": 7,
+  "grafana_database": "ok",
+  "grafana_datasource_health": "OK",
+  "dashboard_uid": "tienda-cloud",
+  "scope": "Metricas de nodos, contenedores y replicas; no mide aun pedidos ni latencia de negocio.",
+  "environment": "kind local; no AWS",
+  "chart_version": "94.2.2"
+}
