@@ -1,0 +1,45 @@
+{
+  "apiVersion": "argoproj.io/v1alpha1",
+  "kind": "AppProject",
+  "metadata": {
+    "name": "tienda-cloud",
+    "namespace": "argocd"
+  },
+  "spec": {
+    "description": "Aplicaciones de Tienda Cloud en el laboratorio; datos y credenciales preparados por separado.",
+    "sourceRepos": [
+      "https://github.com/jesusarnedo9/tienda-cloud.git"
+    ],
+    "destinations": [
+      {
+        "namespace": "tienda-cloud",
+        "server": "https://kubernetes.default.svc"
+      }
+    ],
+    "clusterResourceWhitelist": [],
+    "clusterResourceBlacklist": [
+      {
+        "group": "*",
+        "kind": "*"
+      }
+    ],
+    "namespaceResourceWhitelist": [
+      {
+        "group": "",
+        "kind": "ConfigMap"
+      },
+      {
+        "group": "",
+        "kind": "Service"
+      },
+      {
+        "group": "apps",
+        "kind": "Deployment"
+      },
+      {
+        "group": "networking.k8s.io",
+        "kind": "Ingress"
+      }
+    ]
+  }
+}

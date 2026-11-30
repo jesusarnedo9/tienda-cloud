@@ -1,0 +1,73 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../aws-lab
+patches:
+  - target:
+      kind: Namespace
+      name: tienda-cloud
+    patch: |-
+      $patch: delete
+      apiVersion: v1
+      kind: Namespace
+      metadata:
+        name: tienda-cloud
+  - target:
+      kind: Service
+      name: db
+    patch: |-
+      $patch: delete
+      apiVersion: v1
+      kind: Service
+      metadata:
+        name: db
+  - target:
+      kind: StatefulSet
+      name: db
+    patch: |-
+      $patch: delete
+      apiVersion: apps/v1
+      kind: StatefulSet
+      metadata:
+        name: db
+  - target:
+      kind: Job
+      name: migrate
+    patch: |-
+      $patch: delete
+      apiVersion: batch/v1
+      kind: Job
+      metadata:
+        name: migrate
+  - target:
+      kind: ConfigMap
+      name: db-init
+    patch: |-
+      $patch: delete
+      apiVersion: v1
+      kind: ConfigMap
+      metadata:
+        name: db-init
+  - target:
+      kind: ConfigMap
+      name: db-migrations
+    patch: |-
+      $patch: delete
+      apiVersion: v1
+      kind: ConfigMap
+      metadata:
+        name: db-migrations
+  - target:
+      kind: ConfigMap|Service
+    patch: |-
+      - op: add
+        path: /metadata/annotations
+        value:
+          argocd.argoproj.io/sync-wave: '-10'
+  - target:
+      kind: Ingress
+    patch: |-
+      - op: add
+        path: /metadata/annotations
+        value:
+          argocd.argoproj.io/sync-wave: '10'

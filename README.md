@@ -8,8 +8,9 @@ Incluye un workflow de GitHub Actions con pruebas, escaneo de imágenes y public
 en GHCR. También tiene un despliegue local en Kubernetes, con réplicas, migraciones y
 almacenamiento persistente. Terraform ya creó la red y dos instancias en AWS Academy,
 y ambos nodos quedaron listos con K3s. La tienda pasó su primer despliegue y chequeo
-de pedido dentro de AWS. GitOps, observabilidad y entregas progresivas son los
-siguientes hitos.
+de pedido dentro de AWS. La instalacion inicial de Argo CD ya se probo en local;
+su primera sincronizacion desde Git en AWS es el siguiente paso. Despues vendran
+observabilidad y entregas progresivas.
 
 ## Qué funciona
 
@@ -316,7 +317,7 @@ y [los dos nodos listos](docs/evidence/aws-k3s-2026-11-29.json), según las sali
 imágenes verificadas, con dos réplicas por aplicación. Comprueba un pedido por HTTP y
 su idempotencia dentro del clúster. El operador confirmó el despliegue exitoso, el PVC
 `Bound` y la migración `Complete`; quedó registrado en la [evidencia de AWS](docs/evidence/aws-deploy-2026-11-29.json).
-El conjunto de ayudantes tiene 82 pruebas locales, además de ocho planes simulados.
+El conjunto de ayudantes tiene 105 pruebas locales, además de ocho planes simulados.
 El [resumen recuperado de esa sesión](docs/evidence/aws-deploy-details-2026-11-29.json)
 registra un pedido HTTP 201, su reintento con el mismo ID y el stock de 35 a 34.
 El acceso web se habilitó con `scripts/aws_web.py`, solo para una IP /32. La web, su
@@ -344,6 +345,19 @@ HTTP 200, salud `ok` y cinco productos. La [evidencia de la segunda sesión](doc
 separa esos resultados de los controles requeridos por el script. Los detalles están
 en la [guía del laboratorio](infra/aws-lab/README.md).
 
+## GitOps: primera integracion
+
+Argo CD administrara las APIs, la web y su configuracion a partir de Git. El primer
+alcance conserva la DB y las migraciones con su preparacion actual. La sincronizacion
+es manual y el ayudante comprueba la pipeline del commit actual de `main` antes de
+solicitarla. Las imagenes siguen fijadas por digest; publicar otra imagen en GHCR
+requiere elegir su referencia en un PR para que cambie el despliegue.
+
+La instalacion de Argo CD `v3.6.3` paso una prueba real en kind, incluyendo login,
+permisos efectivos y conservacion de claves al repetirla. Todavia falta publicarla y
+hacer la primera sincronizacion desde Git en AWS. La [guia de GitOps](docs/GITOPS.md)
+explica las responsabilidades, el acceso por tunel y como interpretar el estado.
+
 ## Archivos principales
 
 | Archivo | Función |
@@ -370,6 +384,9 @@ en la [guía del laboratorio](infra/aws-lab/README.md).
 | `scripts/aws_deploy.py` | Despliega y consulta la tienda usando el inventario y SSH verificados. |
 | `scripts/remote/aws_deploy_node.py` | Conserva credenciales, ordena el despliegue y comprueba el pedido dentro del clúster. |
 | `scripts/aws_web.py` | Prepara el acceso HTTP por /32 y rechaza planes que modifiquen otros recursos. |
+| `scripts/aws_argocd.py` | Instala, consulta y solicita un sync manual con CI aprobada; guarda el acceso en privado. |
+| `deploy/gitops/` | Application, AppProject, permisos por namespace y esquemas de validacion. |
+| `deploy/kubernetes/gitops/` | Nueve recursos de aplicacion adoptados por Argo CD. |
 | `scripts/check-bootstrap.sh` | Prueba los ayudantes de AWS sin acceso a Internet ni credenciales. |
 | `scripts/check-terraform.sh` | Valida Terraform con mocks, sin acceso a AWS. |
 | `compose.yaml` | Servicios, dependencias, volumen, puertos y perfil de pruebas. |
@@ -405,5 +422,5 @@ código, usar `docker compose up --build -d --wait`.
 
 - Incorporar análisis estático de código y ampliar los controles de seguridad.
 - Incorporar TLS con una configuración reproducible para el acceso desde nuestra computadora.
-- Agregar GitOps, métricas y una estrategia de despliegue progresivo.
+- Completar la primera sincronizacion GitOps en AWS y agregar metricas y entregas progresivas.
 - Incorporar control de acceso antes de permitir uso público con datos de usuarios.

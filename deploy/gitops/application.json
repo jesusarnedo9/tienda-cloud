@@ -1,0 +1,26 @@
+{
+  "apiVersion": "argoproj.io/v1alpha1",
+  "kind": "Application",
+  "metadata": {
+    "name": "tienda-cloud",
+    "namespace": "argocd"
+  },
+  "spec": {
+    "project": "tienda-cloud",
+    "source": {
+      "repoURL": "https://github.com/jesusarnedo9/tienda-cloud.git",
+      "targetRevision": "main",
+      "path": "deploy/kubernetes/gitops"
+    },
+    "destination": {
+      "server": "https://kubernetes.default.svc",
+      "namespace": "tienda-cloud"
+    },
+    "revisionHistoryLimit": 5,
+    "syncPolicy": {
+      "syncOptions": [
+        "FailOnSharedResource=true"
+      ]
+    }
+  }
+}
