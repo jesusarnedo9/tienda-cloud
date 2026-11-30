@@ -20,6 +20,10 @@ READ_ACTIONS = {('sts', 'get-caller-identity'), ('ec2', 'describe-instances'), (
                 ('ec2', 'describe-key-pairs'), ('ec2', 'describe-vpcs')}
 
 
+class MissingConsoleFingerprint(ValueError):
+    """El registro aun no contiene una huella reconocible; se puede reintentar."""
+
+
 def console_fingerprint(output):
     text = output or ''
     if 'ED25519' not in text:
@@ -28,8 +32,10 @@ def console_fingerprint(output):
         except (ValueError, UnicodeError):
             pass
     matches = set(re.findall(r'\b(SHA256:[A-Za-z0-9+/]{43})\s+[^\n]*\(ED25519\)', text))
+    if not matches:
+        raise MissingConsoleFingerprint('No se encontro una huella ED25519 en el registro de AWS.')
     if len(matches) != 1:
-        raise ValueError('No hay una huella ED25519 unica en el registro de AWS.')
+        raise ValueError('El registro de AWS contiene huellas ED25519 diferentes. Revisa la identidad de la instancia.')
     return next(iter(matches))
 
 
@@ -137,26 +143,34 @@ def validate_inventory(inventory, descriptions):
     return nodes
 
 
-def pinned_host_key(region, node):
-    for attempt in range(30):
-        # La consulta estandar conserva el registro de arranque y funciona con AWS CLI del lab.
+def pinned_host_key(region, node, wait_seconds=360):
+    deadline = time.monotonic() + wait_seconds
+    next_notice = 0
+    waiting_for = 'console'
+    while time.monotonic() < deadline:
+        # El registro de arranque puede tardar en publicarse. No se omite su validacion.
         log = aws_read(region, 'ec2', 'get-console-output', '--instance-id', node['instance_id'])
         try:
             expected = console_fingerprint(log.get('Output'))
-        except ValueError:
-            if attempt == 29:
-                raise
-            if attempt % 6 == 0:
+        except MissingConsoleFingerprint:
+            waiting_for = 'console'
+            now = time.monotonic()
+            if now >= next_notice:
                 print('Esperando la huella SSH en AWS para ' + node['name'] + '...', flush=True)
-            time.sleep(5)
+                next_notice = now + 30
+            time.sleep(min(5, max(0, deadline - time.monotonic())))
             continue
         scan = subprocess.run(['ssh-keyscan', '-T', '5', '-t', 'ed25519', node['public_ip']],
                               stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True, timeout=15)
         if not scan.stdout:
-            time.sleep(5)
+            waiting_for = 'ssh'
+            time.sleep(min(5, max(0, deadline - time.monotonic())))
             continue
-        # Una discrepancia real falla inmediatamente; no se acepta otra clave.
+        # Una discrepancia o huellas ambiguas fallan inmediatamente; no se acepta otra clave.
         return verified_keyscan(scan.stdout, expected), expected
+    if waiting_for == 'console':
+        raise RuntimeError('No se obtuvo una huella ED25519 en la salida de AWS dentro del plazo para ' +
+                           node['name'] + '. Las instancias se conservaron. Revisa el registro del sistema y repeti el ayudante.')
     raise RuntimeError('SSH no respondio a tiempo en ' + node['name'] + '.')
 
 

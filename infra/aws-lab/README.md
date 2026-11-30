@@ -113,9 +113,12 @@ Deja una copia fechada en `output/aws/backups` y otra descargable en `work`, fue
 repositorio. Los pasos que fallan detienen los siguientes; no se anuncia un despliegue
 correcto si el chequeo no terminó. Un fallo del respaldo también se informa.
 
-El recorrido unificado pasó sus pruebas locales con respuestas simuladas y comprobamos
-el cálculo RSA con una clave descartable. Todavía falta ejecutarlo completo en una
-nueva sesión de AWS. Los pasos individuales ya se comprobaron el 29 de noviembre.
+El recorrido unificado pasó las pruebas locales y el operador completó su primera
+ejecución en la sesión del 30 de noviembre, después de un reintento. La comprobación
+externa devolvió HTTP 200, salud `ok` y cinco productos. La [evidencia de esa sesión](../../docs/evidence/aws-session-2026-11-30.json)
+distingue las salidas compartidas, las consultas externas y los controles exigidos por
+el script. El ajuste de espera agregado después se probó localmente; todavía no se
+comprobó en otro arranque real.
 Las secciones siguientes explican esos pasos por separado para entenderlos o diagnosticar errores.
 
 ## Preparar un plan
@@ -251,6 +254,39 @@ La columna `ROLES <none>` del worker no indica un fallo: ese nodo quedó `Ready`
 ejecutar pods. El servidor aparece como `control-plane`; también puede ejecutar cargas
 en esta topología inicial. Tener los nodos listos todavía no demuestra que la tienda
 responda: eso se verifica con el siguiente paso.
+
+## Si el arranque se interrumpe
+
+Que Terraform termine no significa que la aplicación ya esté desplegada. En la segunda
+sesión la primera consulta no encontró la huella SSH en el registro de AWS. Más tarde
+el bloque ya era visible y el lector lo reconoció. No se capturó la respuesta inicial
+de la API, por lo que la demora de publicación sigue siendo una explicación probable.
+AWS documenta que la salida de consola es un registro publicado por bloques, no continuo.
+
+El ayudante ahora reintenta la consulta de la huella con un plazo de seis minutos.
+Cada llamada tiene además su propio timeout. Una ausencia puede reintentarse. Si encuentra
+huellas ED25519 distintas o la clave de red no coincide con la de AWS, se detiene de
+inmediato. Conserva la consulta compatible con AWS CLI del laboratorio, sin `--latest`.
+
+Se puede repetir el comando de sesión para revisar lo existente y continuar. Si se pierde
+la salida de la terminal, consultar antes el estado actual:
+
+```bash
+python3 scripts/aws_deploy.py --key ~/sesion-actual.pem --action status
+head -n 5 output/aws/deploy-summary.json
+```
+
+Un resumen de ayer no demuestra que el despliegue de hoy terminó. `status` consulta el
+clúster sin crear pedidos. Para conservar también la salida durante una ejecución:
+
+```bash
+set -o pipefail
+python3 scripts/aws_session.py --web-ip IP_PUBLICA_PC --apply 2>&1 | tee output/aws/sesion.log
+```
+
+`tee` guarda una copia del texto en `output`, excluido de Git. `pipefail` permite
+detectar el fallo del ayudante aunque `tee` termine correctamente. También se revisan
+los mensajes y las comprobaciones finales.
 
 ## Desplegar y comprobar la tienda
 
@@ -391,7 +427,7 @@ conjunto inicial, uso de clave existente, cifrado, IMDSv2, reglas internas, opci
 un nodo y rechazo de CIDR abierto, clave ausente y un número excesivo de workers. También comprueban que la web esté cerrada por defecto,
 que la regla opcional use HTTP y /32 y que se rechace el acceso web abierto a Internet.
 
-Los ayudantes de AWS tienen además 75 pruebas aisladas:
+Los ayudantes de AWS tienen además 82 pruebas aisladas:
 
 ```powershell
 & 'C:\Program Files\Git\bin\bash.exe' scripts/check-bootstrap.sh
@@ -404,7 +440,9 @@ verifican el paquete público, la conservación de contraseñas, la protección 
 el chequeo de pedido e idempotencia contra un servidor HTTP de prueba. El guard del
 plan web rechaza cambios ajenos a esa regla antes de ejecutar un apply. Las pruebas
 del recorrido unificado cubren PEM incorrecta, cuenta y estado ajenos, reemplazos no
-permitidos, orden de los pasos, parada ante errores y respaldo privado. Usan un
+permitidos, orden de los pasos, parada ante errores y respaldo privado. También cubren
+la espera de publicación de huellas, el formato observado y el rechazo inmediato de
+identidades distintas. Usan un
 contenedor sin red con solo los scripts montados en lectura. No conectan con AWS ni
 con un servidor SSH real. Estas comprobaciones forman parte de `scripts/ci.sh check`.
 
@@ -430,3 +468,5 @@ reales de la cuenta. Esa información se revisa con el laboratorio activo.
 
 - [Verificación de la huella de un par de claves EC2](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/verify-keys.html).
 - [Servicios de red e Ingress de K3s](https://docs.k3s.io/networking/networking-services).
+
+- [Salida de consola de las instancias: publicación por bloques](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/troubleshoot-unreachable-instance.html#instance-console-console-output).
