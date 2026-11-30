@@ -427,7 +427,7 @@ conjunto inicial, uso de clave existente, cifrado, IMDSv2, reglas internas, opci
 un nodo y rechazo de CIDR abierto, clave ausente y un número excesivo de workers. También comprueban que la web esté cerrada por defecto,
 que la regla opcional use HTTP y /32 y que se rechace el acceso web abierto a Internet.
 
-Los ayudantes de AWS tienen además 82 pruebas aisladas:
+Los ayudantes de AWS tienen además 105 pruebas aisladas:
 
 ```powershell
 & 'C:\Program Files\Git\bin\bash.exe' scripts/check-bootstrap.sh
@@ -443,7 +443,8 @@ del recorrido unificado cubren PEM incorrecta, cuenta y estado ajenos, reemplazo
 permitidos, orden de los pasos, parada ante errores y respaldo privado. También cubren
 la espera de publicación de huellas, el formato observado y el rechazo inmediato de
 identidades distintas. Usan un
-contenedor sin red con solo los scripts montados en lectura. No conectan con AWS ni
+contenedor sin red con los scripts, la configuracion GitOps y el lock de herramientas
+montados en lectura. No conectan con AWS ni
 con un servidor SSH real. Estas comprobaciones forman parte de `scripts/ci.sh check`.
 
 Además se ejecutó el ayudante de despliegue contra un namespace temporal de kind,
@@ -454,6 +455,14 @@ no se presenta como una ejecución en AWS.
 
 Los mocks sustituyen las respuestas del proveedor; no comprueban permisos ni cuotas
 reales de la cuenta. Esa información se revisa con el laboratorio activo.
+
+## Siguiente paso: GitOps
+
+La [guia de Argo CD](../../docs/GITOPS.md) describe la adopcion de los recursos de
+aplicacion. La base y las migraciones mantienen su preparacion actual. Una vez que
+la Application existe, el despliegue manual se detiene para evitar competir con Argo;
+los cambios se sincronizan desde Git. La primera instalacion de Argo se probo en local,
+y la sincronizacion real desde Git en AWS queda pendiente de publicar este hito.
 
 ## Referencias
 

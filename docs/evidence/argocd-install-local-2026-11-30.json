@@ -1,0 +1,25 @@
+{
+  "checked_at": "2026-11-30T15:45:25.318601+00:00",
+  "environment": "kind-tienda-cloud local, no AWS",
+  "argocd_version": "v3.6.3",
+  "ready_pods": 7,
+  "ui_login_over_local_forward": true,
+  "cluster_namespaces": [
+    "tienda-cloud"
+  ],
+  "cluster_resources": false,
+  "connection_status": "Unknown",
+  "effective_controller_permissions": {
+    "patch_deployments.apps": "yes",
+    "get_secrets": "no",
+    "delete_persistentvolumeclaims": "no",
+    "patch_statefulsets.apps": "no",
+    "create_jobs.batch": "no",
+    "create_clusterroles": "no"
+  },
+  "application_registered": false,
+  "git_sync_tested": false,
+  "scope": "Instalacion real, login y permisos; la sincronizacion desde Git queda pendiente de publicar los manifiestos.",
+  "reinstall_preserved_secret_data": true,
+  "reinstall_preserved_database_pvc_uid": true
+}

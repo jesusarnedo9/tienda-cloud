@@ -21,5 +21,32 @@
     "binary_sha256": "66ceb8e67edfa547195135d74783bfadc2ecc04a91059e90ae5f70a3dbc98c15",
     "installer_url": "https://raw.githubusercontent.com/k3s-io/k3s/v1.36.6%2Bk3s1/install.sh",
     "installer_sha256": "46177d4c99440b4c0311b67233823a8e8a2fc09693f6c89af1a7161e152fbfad"
+  },
+  "argocd": {
+    "version": "v3.6.3",
+    "source_commit": "b4accc482028fd529b3e4508ef9f28977b552b50",
+    "files": {
+      "namespace-install.yaml": {
+        "url": "https://raw.githubusercontent.com/argoproj/argo-cd/b4accc482028fd529b3e4508ef9f28977b552b50/manifests/namespace-install.yaml",
+        "sha256": "26fffd7bebba9097fb85088b1b2ff3d77d5e05c278ae8953cd9a385691d3d1e1"
+      },
+      "application-crd.yaml": {
+        "url": "https://raw.githubusercontent.com/argoproj/argo-cd/b4accc482028fd529b3e4508ef9f28977b552b50/manifests/crds/application-crd.yaml",
+        "sha256": "9fd0da3e7097ad6d1af614fabd5c960bc7ddb00d768c3ef485a2fda6e9460df8"
+      },
+      "appproject-crd.yaml": {
+        "url": "https://raw.githubusercontent.com/argoproj/argo-cd/b4accc482028fd529b3e4508ef9f28977b552b50/manifests/crds/appproject-crd.yaml",
+        "sha256": "084150a2feccd188a1dee09cd8a3a259dfacecdfb7e10037df78900f60816482"
+      },
+      "applicationset-crd.yaml": {
+        "url": "https://raw.githubusercontent.com/argoproj/argo-cd/b4accc482028fd529b3e4508ef9f28977b552b50/manifests/crds/applicationset-crd.yaml",
+        "sha256": "980128848a8d2152b946aec6a11cdd1174b38b04587f4fba94537c040fd84202"
+      }
+    },
+    "images": {
+      "quay.io/argoproj/argocd:v3.6.3": "quay.io/argoproj/argocd@sha256:f2e45010dbd6aeff01b845d212b436b2d8e7f44d90d437274906c2ab21e59e0d",
+      "ghcr.io/dexidp/dex:v2.46.0": "ghcr.io/dexidp/dex@sha256:933fcd3f523338c847b88ef84a7145fb2fcb7b9917f08418612afeaaa2001777",
+      "public.ecr.aws/docker/library/redis:8.10.1-alpine": "public.ecr.aws/docker/library/redis@sha256:ef216d85ec44f4fdf7c0e6df2d1757a4734ed32fbb278cabd3181b5a27353b79"
+    }
   }
 }

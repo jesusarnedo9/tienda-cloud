@@ -276,6 +276,15 @@ def storage_diagnostics():
             print(str(error), flush=True)
 
 
+def ensure_manual_deploy_allowed():
+    crd = kube(['get', 'crd', 'applications.argoproj.io', '--ignore-not-found', '-o', 'name'], capture=True)
+    if crd.strip():
+        application = kube(['get', 'application', 'tienda-cloud', '-n', 'argocd',
+                            '--ignore-not-found', '-o', 'name'], capture=True)
+        if application.strip():
+            raise RuntimeError('GitOps administra las aplicaciones. Usa aws_argocd.py para sincronizar; no se reaplicaron manifiestos manuales.')
+
+
 def main():
     os.umask(0o077)
     payload = json.load(sys.stdin)
@@ -296,6 +305,7 @@ def main():
             raise ValueError('Accion invalida.')
         validate_release(payload['release'])
         if payload['action'] == 'deploy':
+            ensure_manual_deploy_allowed()
             deploy(prepare_bundle(payload['files'], payload['release']))
         print('[4/4] Comprobando un pedido real por HTTP dentro del cluster...', flush=True)
         service = get_object('service', 'web')
