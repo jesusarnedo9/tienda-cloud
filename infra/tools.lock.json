@@ -1,0 +1,25 @@
+{
+  "terraform": {
+    "version": "1.17.2",
+    "packages": {
+      "windows_amd64": {
+        "url": "https://releases.hashicorp.com/terraform/1.17.2/terraform_1.17.2_windows_amd64.zip",
+        "sha256": "2244b7a379ea8c4b224a2eab411b7288f41ef36316fca27ae4b51b1cf2a53024"
+      },
+      "linux_amd64": {
+        "url": "https://releases.hashicorp.com/terraform/1.17.2/terraform_1.17.2_linux_amd64.zip",
+        "sha256": "e6f16b2f0b137ee5729caa8c4e79a3bae4ee261acd198a1fcfa8584a6296605b"
+      }
+    }
+  },
+  "aws_cli": {
+    "image": "public.ecr.aws/aws-cli/aws-cli:2.42.5@sha256:4e569d37c0b93893f660946f9b00a442b1172b1c4ba86338a3a1af3937ed62b5"
+  },
+  "k3s": {
+    "version": "v1.36.6+k3s1",
+    "binary_url": "https://github.com/k3s-io/k3s/releases/download/v1.36.6%2Bk3s1/k3s",
+    "binary_sha256": "66ceb8e67edfa547195135d74783bfadc2ecc04a91059e90ae5f70a3dbc98c15",
+    "installer_url": "https://raw.githubusercontent.com/k3s-io/k3s/v1.36.6%2Bk3s1/install.sh",
+    "installer_sha256": "46177d4c99440b4c0311b67233823a8e8a2fc09693f6c89af1a7161e152fbfad"
+  }
+}

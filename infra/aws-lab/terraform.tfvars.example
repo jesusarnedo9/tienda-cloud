@@ -1,0 +1,10 @@
+# Ejemplo: reemplazar antes de usar. Las credenciales AWS NO se ponen aqui.
+region                 = "us-east-1"
+expected_account_id    = "123456789012"
+admin_cidrs            = ["192.0.2.10/32"]
+existing_key_pair_name = "REEMPLAZAR_POR_EL_NOMBRE_REAL"
+worker_count          = 1
+instance_type         = "t3.medium"
+
+# Opcional, completar con la IP publica de la computadora.
+web_cidrs = []

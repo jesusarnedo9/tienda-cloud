@@ -2,12 +2,14 @@
 
 Tienda de accesorios de tecnología desarrollada para aprender el recorrido completo:
 aplicación, contenedores, pruebas y despliegue. Hoy funcionan el catálogo, el carrito
-y la creación de pedidos de prueba en el entorno local.
+y la creación de pedidos de prueba en local y en una primera sesión de AWS Academy.
 
 Incluye un workflow de GitHub Actions con pruebas, escaneo de imágenes y publicación
 en GHCR. También tiene un despliegue local en Kubernetes, con réplicas, migraciones y
-almacenamiento persistente. Terraform, AWS, GitOps, observabilidad y entregas progresivas
-son los siguientes hitos.
+almacenamiento persistente. Terraform ya creó la red y dos instancias en AWS Academy,
+y ambos nodos quedaron listos con K3s. La tienda pasó su primer despliegue y chequeo
+de pedido dentro de AWS. GitOps, observabilidad y entregas progresivas son los
+siguientes hitos.
 
 ## Qué funciona
 
@@ -216,7 +218,7 @@ flowchart LR
 ```
 
 1. **Validar:** sintaxis, Hadolint, ShellCheck, Actionlint, pruebas de integridad y
-   manifiestos Kubernetes con Kubeconform y referencias fijadas a la release.
+   manifiestos Kubernetes con Kubeconform y referencias fijadas a la release, más validación de Terraform con mocks y del arranque de K3s sin acceso a AWS.
 2. **Pruebas:** construye la aplicación, ejecuta sus pruebas y exporta las cuatro imágenes
    de ejecución que se usaron: catálogo, pedidos, web y PostgreSQL.
 3. **Seguridad:** verifica los archivos recibidos, escanea esas imágenes con Trivy y genera
@@ -297,6 +299,49 @@ la base pública de vulnerabilidades, sin datos de la tienda. Los archivos a esc
 a un volumen temporal de Docker y se verifica otra vez su SHA256. Ese volumen se retira al terminar;
 esto evita lecturas muy lentas de archivos comprimidos desde Windows.
 
+## Infraestructura del laboratorio
+
+`infra/aws-lab` define la red y los nodos EC2. El primer `apply` en AWS Academy creó
+16 recursos: la base incluye un servidor y un worker. También hay ocho planes
+simulados para comprobar la configuración sin credenciales ni recursos reales.
+
+La [guía de Terraform y K3s](infra/aws-lab/README.md) explica la preparación de la sesión,
+el plan y la instalación posterior de Kubernetes con `scripts/aws_k3s.py`. Ese ayudante
+comprueba la identidad SSH contra el registro de AWS y une los nodos por la red privada.
+El servidor y el worker quedaron `Ready` con K3s `v1.36.6+k3s1` en la primera sesión.
+Las evidencias registran [la creación de infraestructura](docs/evidence/aws-foundation-2026-11-29.json)
+y [los dos nodos listos](docs/evidence/aws-k3s-2026-11-29.json), según las salidas del operador.
+
+`scripts/aws_deploy.py` prepara la DB, ejecuta las migraciones y despliega las mismas
+imágenes verificadas, con dos réplicas por aplicación. Comprueba un pedido por HTTP y
+su idempotencia dentro del clúster. El operador confirmó el despliegue exitoso, el PVC
+`Bound` y la migración `Complete`; quedó registrado en la [evidencia de AWS](docs/evidence/aws-deploy-2026-11-29.json).
+El conjunto de ayudantes tiene 75 pruebas locales, además de ocho planes simulados.
+El [resumen recuperado de esa sesión](docs/evidence/aws-deploy-details-2026-11-29.json)
+registra un pedido HTTP 201, su reintento con el mismo ID y el stock de 35 a 34.
+El acceso web se habilitó con `scripts/aws_web.py`, solo para una IP /32. La web, su
+salud y el catálogo respondieron desde la computadora del operador; la [evidencia del
+acceso externo](docs/evidence/aws-web-2026-11-29.json) incluye su captura del navegador. El ayudante de despliegue se
+probó contra un namespace temporal del clúster local: conservó credenciales, PVC,
+pedido y stock al ejecutarlo otra vez. [Registro de esa prueba local](docs/evidence/aws-deploy-local-check-2026-11-29.json).
+
+Para repetir la sesión desde la terminal Linux del laboratorio, `scripts/aws_session.py`
+reúne el plan, Terraform, K3s, el despliegue, el chequeo funcional y el acceso web /32.
+Antes hay que actualizar las credenciales temporales y crear `~/sesion-actual.pem`
+con la clave vigente. Reemplazar `IP_PUBLICA_PC` por la IP pública de nuestra computadora:
+
+```bash
+python3 scripts/aws_session.py --web-ip IP_PUBLICA_PC --apply
+```
+
+Sin `--apply` solo prepara y comprueba el plan. El ayudante compara la PEM con AWS
+antes de crear recursos y se detiene si encuentra una VPC propia sin su estado o si el
+plan intenta eliminar o reemplazar máquinas o red existentes. Al terminar, incluso si
+falla un paso posterior al apply, intenta exportar el estado privado para descargarlo.
+Este recorrido unificado pasó las pruebas locales; su ejecución completa en una nueva
+sesión de AWS todavía está pendiente. Los pasos individuales sí se probaron en la
+sesión del 29 de noviembre. Los detalles están en la [guía del laboratorio](infra/aws-lab/README.md).
+
 ## Archivos principales
 
 | Archivo | Función |
@@ -314,6 +359,17 @@ esto evita lecturas muy lentas de archivos comprimidos desde Windows.
 | `scripts/check-kubernetes.sh` | Valida manifiestos y referencias desde CI, sin acceso a un clúster. |
 | `deploy/kubernetes/` | Recursos base, configuración de kind y digests del entorno local. |
 | `deploy/releases/450f9e5.json` | Release publicada que usa el primer despliegue local. |
+| `infra/aws-lab/` | Red, instancias y pruebas simuladas de Terraform. |
+| `scripts/aws-lab-session.sh` | Carga credenciales temporales en la terminal, sin escribirlas en archivos. |
+| `scripts/aws-lab-plan.sh` | Comprueba la sesión y genera un plan para revisar. |
+| `scripts/aws_session.py` | Reúne los pasos de una sesión, verifica la PEM y exporta el respaldo privado. |
+| `scripts/aws_k3s.py` | Instala K3s en el inventario aplicado y comprueba la identidad de los nodos. |
+| `scripts/remote/aws_k3s_node.py` | Configura cada nodo, valida descargas y conserva los tokens fuera de Terraform. |
+| `scripts/aws_deploy.py` | Despliega y consulta la tienda usando el inventario y SSH verificados. |
+| `scripts/remote/aws_deploy_node.py` | Conserva credenciales, ordena el despliegue y comprueba el pedido dentro del clúster. |
+| `scripts/aws_web.py` | Prepara el acceso HTTP por /32 y rechaza planes que modifiquen otros recursos. |
+| `scripts/check-bootstrap.sh` | Prueba los ayudantes de AWS sin acceso a Internet ni credenciales. |
+| `scripts/check-terraform.sh` | Valida Terraform con mocks, sin acceso a AWS. |
 | `compose.yaml` | Servicios, dependencias, volumen, puertos y perfil de pruebas. |
 | `.env.example` | Plantilla local de contraseñas y puertos. |
 | `db/init/01-catalog.sh` | Inicialización de productos y cuenta de lectura. |
@@ -346,6 +402,6 @@ código, usar `docker compose up --build -d --wait`.
 ## Siguientes hitos
 
 - Incorporar análisis estático de código y ampliar los controles de seguridad.
-- Crear infraestructura reproducible en AWS con Terraform y adaptar el despliegue Kubernetes al laboratorio.
+- Incorporar TLS con una configuración reproducible para el acceso desde nuestra computadora.
 - Agregar GitOps, métricas y una estrategia de despliegue progresivo.
 - Incorporar control de acceso antes de permitir uso público con datos de usuarios.

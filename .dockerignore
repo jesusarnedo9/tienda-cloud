@@ -10,3 +10,9 @@ output
 *.key
 *.tfstate*
 .terraform
+
+# Infraestructura y sus dependencias no participan del build de la app.
+infra/
+**/.terraform
+*.tfvars*
+*.tfplan

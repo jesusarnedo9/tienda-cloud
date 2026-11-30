@@ -1,0 +1,26 @@
+{
+  "date": "2026-11-29",
+  "source": "Tabla de nodos y finalizacion de scripts/aws_k3s.py compartidas por el operador.",
+  "verification_scope": "K3s instalado y ambos nodos Ready. No acredita aun despliegue ni acceso publico de la aplicacion.",
+  "k3s_version": "v1.36.6+k3s1",
+  "nodes": [
+    {
+      "name": "tienda-cloud-lab-server",
+      "status": "Ready",
+      "roles": [
+        "control-plane"
+      ],
+      "internal_ip": "10.80.10.40",
+      "external_ip": "35.175.115.150"
+    },
+    {
+      "name": "tienda-cloud-lab-worker-1",
+      "status": "Ready",
+      "roles": [],
+      "internal_ip": "10.80.10.53",
+      "external_ip": "98.86.172.174"
+    }
+  ],
+  "os": "Amazon Linux 2023.12.20261127",
+  "container_runtime": "containerd://2.3.7-k3s1.36"
+}

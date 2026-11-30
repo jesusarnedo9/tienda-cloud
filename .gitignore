@@ -15,3 +15,12 @@ __pycache__/
 node_modules/
 dist/
 output/
+
+# Parametros y planes locales de infraestructura
+*.tfvars
+*.tfvars.json
+*.tfplan
+crash.log
+
+# Exportacion privada del estado, incluso si se copia al repo por error
+terraform-estado*.json

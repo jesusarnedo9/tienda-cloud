@@ -1,0 +1,29 @@
+{
+  "date": "2026-11-29",
+  "source": "Salida final de scripts/aws_deploy.py compartida por el operador desde la terminal del laboratorio.",
+  "verification_scope": "Despliegue y prueba funcional HTTP dentro del cluster AWS. El acceso desde Internet no queda acreditado por esta salida.",
+  "server_public_ip": "35.175.115.150",
+  "worker_public_ip": "98.86.172.174",
+  "release_commit": "450f9e55887a3fb05cba3c7128f448f622204181",
+  "reported": {
+    "pvc_name": "data-db-0",
+    "pvc_status": "Bound",
+    "pvc_volume": "pvc-b9650070-dd17-44b9-8040-bbf6c5639619",
+    "pvc_capacity": "1Gi",
+    "storage_class": "local-path",
+    "migration_job": "migrate",
+    "migration_status": "Complete",
+    "migration_completions": "1/1",
+    "ingress_class": "traefik",
+    "script_completed": true
+  },
+  "checks_required_by_successful_script": [
+    "web_html_200",
+    "catalog",
+    "order_created_or_recovered",
+    "order_saved",
+    "idempotent_retry_same_order",
+    "stock_decremented_once"
+  ],
+  "network_fix": "El bootstrap fija advertise-address a la IP privada del servidor y verifica el endpoint de la API antes del despliegue."
+}

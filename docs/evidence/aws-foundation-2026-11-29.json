@@ -1,0 +1,24 @@
+{
+  "date": "2026-11-29",
+  "source": "Salida de terraform apply compartida por el operador en la terminal de AWS Academy.",
+  "verification_scope": "Resultado de infraestructura informado por el operador; no acredita aun instalacion de K3s ni despliegue de la aplicacion.",
+  "terraform": {
+    "added": 16,
+    "changed": 0,
+    "destroyed": 0
+  },
+  "region": "us-east-1",
+  "vpc_id": "vpc-0350c030560431d15",
+  "server": {
+    "instance_id": "i-07145550f4cb62385",
+    "private_ip": "10.80.10.40",
+    "public_ip": "35.175.115.150"
+  },
+  "workers": [
+    {
+      "instance_id": "i-04086e71b8135863c",
+      "private_ip": "10.80.10.53",
+      "public_ip": "98.86.172.174"
+    }
+  ]
+}
