@@ -317,7 +317,7 @@ y [los dos nodos listos](docs/evidence/aws-k3s-2026-11-29.json), según las sali
 imágenes verificadas, con dos réplicas por aplicación. Comprueba un pedido por HTTP y
 su idempotencia dentro del clúster. El operador confirmó el despliegue exitoso, el PVC
 `Bound` y la migración `Complete`; quedó registrado en la [evidencia de AWS](docs/evidence/aws-deploy-2026-11-29.json).
-El conjunto de ayudantes tiene 105 pruebas locales, además de ocho planes simulados.
+El conjunto de ayudantes tiene 118 pruebas locales, además de ocho planes simulados.
 El [resumen recuperado de esa sesión](docs/evidence/aws-deploy-details-2026-11-29.json)
 registra un pedido HTTP 201, su reintento con el mismo ID y el stock de 35 a 34.
 El acceso web se habilitó con `scripts/aws_web.py`, solo para una IP /32. La web, su
@@ -364,6 +364,15 @@ El panel de AWS tambien se abrio por un tunel SSH y mostro el mismo commit sincr
 
 ![Primer sync manual de Argo CD en AWS](docs/evidence/argocd-aws-status-2026-11-30.png)
 
+## Observabilidad inicial
+
+Preparamos Prometheus y Grafana con Helm para consultar CPU, memoria y replicas de la
+tienda. La plataforma usa versiones y digests fijados, servicios internos y acceso por
+tunel. El dashboard se define en Git; la clave de Grafana se genera fuera del repositorio.
+La [guia de observabilidad](docs/OBSERVABILIDAD.md) explica los componentes, la instalacion
+y los limites de esta primera version. La prueba local ya recibio metricas y comprobo
+el dashboard y su datasource. La primera ejecucion en AWS queda pendiente.
+
 ## Archivos principales
 
 | Archivo | Función |
@@ -391,6 +400,8 @@ El panel de AWS tambien se abrio por un tunel SSH y mostro el mismo commit sincr
 | `scripts/remote/aws_deploy_node.py` | Conserva credenciales, ordena el despliegue y comprueba el pedido dentro del clúster. |
 | `scripts/aws_web.py` | Prepara el acceso HTTP por /32 y rechaza planes que modifiquen otros recursos. |
 | `scripts/aws_argocd.py` | Instala, consulta y solicita un sync manual con CI aprobada; guarda el acceso en privado. |
+| `scripts/aws_monitoring.py` | Instala el monitoreo y comprueba metricas, datasource y dashboard. |
+| `deploy/monitoring/` | Valores del chart y dashboard versionados, sin contrasenas. |
 | `deploy/gitops/` | Application, AppProject, permisos por namespace y esquemas de validacion. |
 | `deploy/kubernetes/gitops/` | Nueve recursos de aplicacion adoptados por Argo CD. |
 | `scripts/check-bootstrap.sh` | Prueba los ayudantes de AWS sin acceso a Internet ni credenciales. |

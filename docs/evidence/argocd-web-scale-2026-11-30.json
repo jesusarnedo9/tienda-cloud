@@ -1,0 +1,52 @@
+{
+  "date": "2026-11-30",
+  "source": "Resumen original leido por SSH desde el servidor, Deployments consultados directamente y comprobacion HTTP externa desde la computadora del operador.",
+  "origin": "http://100.56.247.191",
+  "previous_desired_web_replicas": 2,
+  "desired_web_replicas": 3,
+  "sync": {
+    "checked_at": "2026-11-30T16:36:54Z",
+    "application_exists": true,
+    "application": "tienda-cloud",
+    "sync": "Synced",
+    "health": "Healthy",
+    "revision": "6fabb3beb6d5085bd63707371398b37787211262",
+    "operation_phase": "Succeeded",
+    "conditions": []
+  },
+  "deployments_verified": [
+    {
+      "name": "catalog",
+      "desired": 2,
+      "updated": 2,
+      "ready": 2,
+      "available": 2
+    },
+    {
+      "name": "orders",
+      "desired": 2,
+      "updated": 2,
+      "ready": 2,
+      "available": 2
+    },
+    {
+      "name": "web",
+      "desired": 3,
+      "updated": 3,
+      "ready": 3,
+      "available": 3
+    }
+  ],
+  "ci": {
+    "run_id": 46462658877,
+    "conclusion": "success",
+    "revision": "6fabb3beb6d5085bd63707371398b37787211262"
+  },
+  "external_http": {
+    "checked_at": "2026-11-30T16:39:00Z",
+    "web_status": 200,
+    "health_status": "ok",
+    "catalog_count": 5
+  },
+  "scope": "Cambio de dos a tres replicas declarado en Git y aplicado con sync manual. No es autoescalado por carga."
+}
