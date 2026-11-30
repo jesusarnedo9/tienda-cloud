@@ -159,6 +159,81 @@ class IdentityTests(unittest.TestCase):
                 self.assertNotIn('confidential', detail)
 
 
+class HostKeyReadinessTests(unittest.TestCase):
+    def setUp(self):
+        self.server = bootstrap.validate_inventory(*fixture())[0]
+        self.log = {'Output': '256 ' + FINGERPRINT + ' root@server (ED25519)\n'}
+        self.scan = subprocess.CompletedProcess([], 0, self.server['public_ip'] + ' ssh-ed25519 ' + PUBLIC, '')
+        self.clock = 0
+        clock = mock.patch.object(bootstrap.time, 'monotonic', side_effect=lambda: self.clock)
+        sleep = mock.patch.object(bootstrap.time, 'sleep', side_effect=self.advance)
+        self.output = mock.patch('builtins.print')
+        for patch in (clock, sleep, self.output):
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def advance(self, seconds):
+        self.clock += seconds
+
+    def test_recognizes_the_cloud_init_format_observed_in_the_lab(self):
+        text = ('<14>Nov 30 15:06:02 cloud-init: -----BEGIN SSH HOST KEY FINGERPRINTS-----\n'
+                '<14>Nov 30 15:06:02 cloud-init: 256 SHA256:' + 'z' * 43 + ' root@server (ECDSA)\n'
+                '<14>Nov 30 15:06:02 cloud-init: 256 ' + FINGERPRINT + ' root@server (ED25519)\n'
+                '<14>Nov 30 15:06:02 cloud-init: -----END SSH HOST KEY FINGERPRINTS-----\n')
+        self.assertEqual(bootstrap.console_fingerprint(text), FINGERPRINT)
+
+    def test_repeated_identical_fingerprints_are_not_ambiguous(self):
+        self.assertEqual(bootstrap.console_fingerprint(self.log['Output'] * 2), FINGERPRINT)
+
+    def test_waits_for_console_publication_before_scanning_the_network(self):
+        with mock.patch.object(bootstrap, 'aws_read', side_effect=[{}, {'Output': 'booting'}, self.log]) as read, \
+             mock.patch.object(bootstrap.subprocess, 'run', return_value=self.scan) as scan:
+            material, fingerprint = bootstrap.pinned_host_key('us-east-1', self.server, wait_seconds=20)
+        self.assertEqual(read.call_count, 3)
+        self.assertEqual(scan.call_count, 1)
+        self.assertEqual(self.clock, 10)
+        self.assertEqual(material, 'ssh-ed25519 ' + PUBLIC)
+        self.assertEqual(fingerprint, FINGERPRINT)
+
+    def test_missing_console_identity_expires_without_opening_ssh(self):
+        with mock.patch.object(bootstrap, 'aws_read', return_value={}) as read, \
+             mock.patch.object(bootstrap.subprocess, 'run') as scan, \
+             self.assertRaisesRegex(RuntimeError, 'Las instancias se conservaron'):
+            bootstrap.pinned_host_key('us-east-1', self.server, wait_seconds=10)
+        self.assertEqual(read.call_count, 2)
+        scan.assert_not_called()
+        self.assertEqual(self.clock, 10)
+
+    def test_different_console_fingerprints_fail_immediately(self):
+        log = {'Output': self.log['Output'] + '256 SHA256:' + 'z' * 43 + ' root (ED25519)\n'}
+        with mock.patch.object(bootstrap, 'aws_read', return_value=log) as read, \
+             mock.patch.object(bootstrap.subprocess, 'run') as scan, \
+             self.assertRaisesRegex(ValueError, 'huellas ED25519 diferentes'):
+            bootstrap.pinned_host_key('us-east-1', self.server)
+        self.assertEqual(read.call_count, 1)
+        scan.assert_not_called()
+        self.assertEqual(self.clock, 0)
+
+    def test_waits_for_ssh_but_still_checks_its_fingerprint(self):
+        empty = subprocess.CompletedProcess([], 1, '', 'connection refused')
+        with mock.patch.object(bootstrap, 'aws_read', return_value=self.log), \
+             mock.patch.object(bootstrap.subprocess, 'run', side_effect=[empty, self.scan]) as scan:
+            _, fingerprint = bootstrap.pinned_host_key('us-east-1', self.server, wait_seconds=20)
+        self.assertEqual(scan.call_count, 2)
+        self.assertEqual(fingerprint, FINGERPRINT)
+        self.assertEqual(self.clock, 5)
+
+    def test_network_key_mismatch_is_not_retried_or_trusted(self):
+        wrong = {'Output': '256 SHA256:' + 'z' * 43 + ' root (ED25519)\n'}
+        with mock.patch.object(bootstrap, 'aws_read', return_value=wrong) as read, \
+             mock.patch.object(bootstrap.subprocess, 'run', return_value=self.scan) as scan, \
+             self.assertRaisesRegex(ValueError, 'no coincide'):
+            bootstrap.pinned_host_key('us-east-1', self.server)
+        self.assertEqual(read.call_count, 1)
+        self.assertEqual(scan.call_count, 1)
+        self.assertEqual(self.clock, 0)
+
+
 class InventoryTests(unittest.TestCase):
     def test_reads_roles_from_valid_owned_instances(self):
         nodes = bootstrap.validate_inventory(*fixture())

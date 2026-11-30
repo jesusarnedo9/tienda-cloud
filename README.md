@@ -316,7 +316,7 @@ y [los dos nodos listos](docs/evidence/aws-k3s-2026-11-29.json), según las sali
 imágenes verificadas, con dos réplicas por aplicación. Comprueba un pedido por HTTP y
 su idempotencia dentro del clúster. El operador confirmó el despliegue exitoso, el PVC
 `Bound` y la migración `Complete`; quedó registrado en la [evidencia de AWS](docs/evidence/aws-deploy-2026-11-29.json).
-El conjunto de ayudantes tiene 75 pruebas locales, además de ocho planes simulados.
+El conjunto de ayudantes tiene 82 pruebas locales, además de ocho planes simulados.
 El [resumen recuperado de esa sesión](docs/evidence/aws-deploy-details-2026-11-29.json)
 registra un pedido HTTP 201, su reintento con el mismo ID y el stock de 35 a 34.
 El acceso web se habilitó con `scripts/aws_web.py`, solo para una IP /32. La web, su
@@ -338,9 +338,11 @@ Sin `--apply` solo prepara y comprueba el plan. El ayudante compara la PEM con A
 antes de crear recursos y se detiene si encuentra una VPC propia sin su estado o si el
 plan intenta eliminar o reemplazar máquinas o red existentes. Al terminar, incluso si
 falla un paso posterior al apply, intenta exportar el estado privado para descargarlo.
-Este recorrido unificado pasó las pruebas locales; su ejecución completa en una nueva
-sesión de AWS todavía está pendiente. Los pasos individuales sí se probaron en la
-sesión del 29 de noviembre. Los detalles están en la [guía del laboratorio](infra/aws-lab/README.md).
+El operador completó el recorrido unificado en la sesión del 30 de noviembre, después
+de retomar un intento detenido durante el arranque. Desde su computadora comprobamos
+HTTP 200, salud `ok` y cinco productos. La [evidencia de la segunda sesión](docs/evidence/aws-session-2026-11-30.json)
+separa esos resultados de los controles requeridos por el script. Los detalles están
+en la [guía del laboratorio](infra/aws-lab/README.md).
 
 ## Archivos principales
 

@@ -1,0 +1,47 @@
+{
+  "date": "2026-11-30",
+  "source": "Salida final de aws_session.py compartida por el operador y consultas HTTP de lectura realizadas desde su computadora.",
+  "execution_commit": "6cda58abc94ce1e3800fe5b5c0e672861e34e358",
+  "origin": "http://100.56.247.191",
+  "initial_plan_reported": {
+    "added": 17,
+    "changed": 0,
+    "destroyed": 0
+  },
+  "operator_reported": {
+    "full_flow_completed_after_retry": true,
+    "final_web_plan": "No changes. Your infrastructure matches the configuration.",
+    "http_authorized_cidr": "190.16.218.36/32",
+    "private_state_backup_prepared": true
+  },
+  "external_http_check": {
+    "checked_at": "2026-11-30T15:22:18Z",
+    "web_status": 200,
+    "health_status": "ok",
+    "catalog_count": 5
+  },
+  "checks_required_before_reaching_the_web_step": [
+    "ssh_identity_matches_aws_console",
+    "expected_k3s_nodes_ready",
+    "database_ready",
+    "migration_complete",
+    "application_rollouts_complete",
+    "web_and_catalog_http",
+    "order_created_or_recovered",
+    "order_saved",
+    "idempotent_retry_same_order",
+    "stock_decremented_once"
+  ],
+  "recovery_observed": [
+    "El primer intento se detuvo al no obtener una huella ED25519 del registro de AWS dentro de la espera.",
+    "El bloque consultado despues por el operador fue reconocido por el lector y coincidio con su clave publica.",
+    "Una consulta posterior verifico los nodos pero encontro la aplicacion sin desplegar; el resumen local era del dia anterior.",
+    "Se repitio el ayudante completo conservando el estado y las instancias; el operador confirmo la finalizacion."
+  ],
+  "limitations": [
+    "El resumen detallado de pedidos de esta ejecucion no se adjunto; los controles funcionales se indican como requisitos del script, no como una transcripcion de ese resumen.",
+    "La demora de publicacion del registro es una hipotesis compatible con lo observado; no se capturo la respuesta inicial de la API para probar la causa exacta.",
+    "La espera ampliada se agrego despues de esta ejecucion y se valido con pruebas locales, no con otro arranque real.",
+    "HTTP sin TLS y acceso limitado a una IPv4 /32; datos ficticios y entorno temporal."
+  ]
+}
