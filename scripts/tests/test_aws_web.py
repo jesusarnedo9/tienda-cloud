@@ -18,13 +18,16 @@ ADDRESS = 'aws_vpc_security_group_ingress_rule.web["' + CIDR + '"]'
 
 
 def fixture():
-    rule = {'security_group_id': GROUP, 'ip_protocol': 'tcp', 'from_port': 80, 'to_port': 80, 'cidr_ipv4': CIDR}
-    return {'planned_values': {'root_module': {'resources': [
-        {'address': 'aws_security_group.server', 'values': {'id': GROUP}},
-        {'address': ADDRESS, 'values': copy.deepcopy(rule)}]}}, 'resource_changes': [
-            {'mode': 'managed', 'address': ADDRESS, 'change': {'actions': ['create'], 'after': rule}},
-            {'mode': 'managed', 'address': 'aws_instance.server', 'change': {'actions': ['no-op']}},
-            {'mode': 'data', 'address': 'data.aws_ami.linux', 'change': {'actions': ['read']}}]}
+    planned = [{'address': 'aws_security_group.server', 'values': {'id': GROUP}}]
+    changes = []
+    for name, port in (('web', 80), ('web_https', 443)):
+        address = 'aws_vpc_security_group_ingress_rule.' + name + '["' + CIDR + '"]'
+        rule = {'security_group_id': GROUP, 'ip_protocol': 'tcp', 'from_port': port, 'to_port': port, 'cidr_ipv4': CIDR}
+        planned.append({'address': address, 'values': copy.deepcopy(rule)})
+        changes.append({'mode': 'managed', 'address': address, 'change': {'actions': ['create'], 'after': rule}})
+    changes.extend([{'mode': 'managed', 'address': 'aws_instance.server', 'change': {'actions': ['no-op']}},
+                    {'mode': 'data', 'address': 'data.aws_ami.linux', 'change': {'actions': ['read']}}])
+    return {'planned_values': {'root_module': {'resources': planned}}, 'resource_changes': changes}
 
 
 class WebPlanTests(unittest.TestCase):
@@ -34,16 +37,17 @@ class WebPlanTests(unittest.TestCase):
             with self.subTest(value=value), self.assertRaises(ValueError):
                 aws_web.public_cidr(value)
 
-    def test_accepts_the_http_rule_and_a_no_change_plan(self):
+    def test_accepts_only_the_http_and_https_rules_and_a_no_change_plan(self):
         value = fixture()
-        self.assertEqual(aws_web.validate_web_plan(value, CIDR), 1)
+        self.assertEqual(aws_web.validate_web_plan(value, CIDR), 2)
         value['resource_changes'][0]['change']['actions'] = ['no-op']
+        value['resource_changes'][1]['change']['actions'] = ['no-op']
         self.assertEqual(aws_web.validate_web_plan(value, CIDR), 0)
 
     def test_rejects_instance_mutations_or_other_managed_changes(self):
         for actions in (['update'], ['delete', 'create'], ['delete']):
             value = fixture()
-            value['resource_changes'][1]['change']['actions'] = actions
+            value['resource_changes'][2]['change']['actions'] = actions
             with self.subTest(actions=actions), self.assertRaisesRegex(ValueError, 'otros recursos'):
                 aws_web.validate_web_plan(value, CIDR)
 
@@ -55,15 +59,25 @@ class WebPlanTests(unittest.TestCase):
             with self.subTest(field=field), self.assertRaises(ValueError):
                 aws_web.validate_web_plan(value, CIDR)
 
-    def test_allows_replacing_only_the_previous_owned_http_rule(self):
+    def test_allows_replacing_only_previous_owned_web_rules(self):
         value = fixture()
         old = copy.deepcopy(value['resource_changes'][0])
         old['address'] = 'aws_vpc_security_group_ingress_rule.web["1.1.1.1/32"]'
         old['change'] = {'actions': ['delete'], 'before': copy.deepcopy(old['change']['after'])}
         old['change']['before']['cidr_ipv4'] = '1.1.1.1/32'
         value['resource_changes'].append(old)
-        self.assertEqual(aws_web.validate_web_plan(value, CIDR), 2)
+        self.assertEqual(aws_web.validate_web_plan(value, CIDR), 3)
         old['change']['before']['from_port'] = 22
+        with self.assertRaises(ValueError):
+            aws_web.validate_web_plan(value, CIDR)
+
+    def test_rejects_missing_https_or_unrequested_addresses(self):
+        value = fixture()
+        value['planned_values']['root_module']['resources'].pop()
+        with self.assertRaises(ValueError):
+            aws_web.validate_web_plan(value, CIDR)
+        value = fixture()
+        value['resource_changes'][1]['address'] = 'aws_vpc_security_group_ingress_rule.web_https["1.1.1.1/32"]'
         with self.assertRaises(ValueError):
             aws_web.validate_web_plan(value, CIDR)
 
@@ -76,7 +90,7 @@ class WebPlanTests(unittest.TestCase):
             original = {'region': 'us-east-1', 'expected_account_id': '123456789012', 'existing_key_pair_name': 'lab-test'}
             session.write_text(json.dumps(original))
             value = fixture()
-            value['resource_changes'][1]['change']['actions'] = ['delete', 'create']
+            value['resource_changes'][2]['change']['actions'] = ['delete', 'create']
             responses = [subprocess.CompletedProcess([], 0),
                          subprocess.CompletedProcess([], 0, json.dumps(value).encode(), b'')]
             with mock.patch.object(aws_web, 'ROOT', root), mock.patch.object(aws_web, 'aws_read', return_value={'Account': '123456789012'}), \

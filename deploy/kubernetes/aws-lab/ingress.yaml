@@ -3,6 +3,9 @@ kind: Ingress
 metadata:
   name: tienda
   namespace: tienda-cloud
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+    traefik.ingress.kubernetes.io/router.tls: "true"
   labels:
     tienda-cloud/phase: application
 spec:

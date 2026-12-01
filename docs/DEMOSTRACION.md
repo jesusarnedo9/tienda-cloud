@@ -27,12 +27,29 @@ python3 scripts/aws_session.py --web-ip IP_PUBLICA_PC --apply
 
 El ayudante comprueba la PEM y la cuenta, prepara y valida el plan, aplica Terraform,
 instala K3s, prepara la DB y las migraciones y comprueba un pedido y su reintento.
-Finalmente habilita HTTP desde la IP de la computadora. Sin `--apply` solo prepara
+Antes de habilitar el acceso público prepara HTTPS en Traefik, comprueba el certificado
+y la redirección y exporta `output/aws/tienda-cloud.crt`. Habilita 443 y 80 para la IP de
+la computadora. Sin `--apply` solo prepara
 el plan. El estado anterior se conserva: permite identificar los recursos ya existentes.
 
 Este comando corresponde al arranque de una instalación antes de su adopción por Argo.
 Si la Application ya existe, el despliegue manual se detiene para evitar dos escritores.
 En ese caso consultar el estado y continuar los cambios de aplicación desde GitOps.
+
+## Comprobar HTTPS desde la computadora
+
+Descargar `output/aws/tienda-cloud.crt` desde Files y guardarlo en la carpeta local
+`output/aws`. Solo contiene el certificado público. Reemplazar `IP_EC2` por el valor
+que devolvió Terraform y comprobar desde PowerShell:
+
+```powershell
+curl.exe --cacert .\output\aws\tienda-cloud.crt https://IP_EC2/health
+```
+
+El navegador puede mostrar una advertencia porque el certificado es autofirmado.
+La comprobación con `--cacert` valida su identidad sin omitir TLS. Descargar nuevamente
+el certificado al cambiar de sesión o después de renovar la identidad del servidor.
+La [guía de HTTPS](HTTPS.md) separa estos pasos del acceso por SSH.
 
 ## Preparar GitOps y el monitoreo
 
@@ -108,7 +125,8 @@ Abrir Argo en `https://localhost:8090/` y Grafana en
 
 ## Recorrido para mostrar el proyecto
 
-1. Abrir la tienda por la IP vigente. Mostrar catálogo, carrito y un pedido de prueba.
+1. Abrir la tienda por HTTPS en la IP vigente y comprobar el certificado exportado.
+   Mostrar catálogo, carrito y un pedido de prueba.
 2. Mostrar en GitHub las pruebas de aplicación, el escaneo y la publicación de imágenes.
    El job publica los mismos archivos de imagen que pasaron las comprobaciones.
 3. Mostrar el plan de Terraform y los dos nodos K3s. Explicar qué se automatiza y qué
@@ -123,6 +141,10 @@ El cambio de esta demostración es de réplicas, sin modificar la imagen ni el e
 No se presenta como canary, autoescalado por carga ni reversión de una migración.
 
 ## Resultados registrados
+
+Las comprobaciones de AWS de noviembre corresponden a la versión HTTP. HTTPS tiene
+una [prueba local con Traefik](evidence/tls-local-2026-12-01.json); todavía falta registrar
+la integración de ese cambio en una nueva sesión de AWS.
 
 | Comprobación | Resultado observado |
 | --- | --- |

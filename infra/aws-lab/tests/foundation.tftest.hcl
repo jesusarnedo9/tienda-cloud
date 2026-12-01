@@ -67,7 +67,7 @@ run "reject_oversized_cluster" {
 run "web_closed_by_default" {
   command = plan
   assert {
-    condition     = length(aws_vpc_security_group_ingress_rule.web) == 0
+    condition     = length(aws_vpc_security_group_ingress_rule.web) == 0 && length(aws_vpc_security_group_ingress_rule.web_https) == 0
     error_message = "La demo web no debe habilitarse por defecto."
   }
 }
@@ -81,9 +81,14 @@ run "restricted_web_rule" {
       aws_vpc_security_group_ingress_rule.web["192.0.2.20/32"].cidr_ipv4 == "192.0.2.20/32" &&
       aws_vpc_security_group_ingress_rule.web["192.0.2.20/32"].from_port == 80 &&
       aws_vpc_security_group_ingress_rule.web["192.0.2.20/32"].to_port == 80 &&
-      aws_vpc_security_group_ingress_rule.web["192.0.2.20/32"].ip_protocol == "tcp"
+      aws_vpc_security_group_ingress_rule.web["192.0.2.20/32"].ip_protocol == "tcp" &&
+      length(aws_vpc_security_group_ingress_rule.web_https) == 1 &&
+      aws_vpc_security_group_ingress_rule.web_https["192.0.2.20/32"].cidr_ipv4 == "192.0.2.20/32" &&
+      aws_vpc_security_group_ingress_rule.web_https["192.0.2.20/32"].from_port == 443 &&
+      aws_vpc_security_group_ingress_rule.web_https["192.0.2.20/32"].to_port == 443 &&
+      aws_vpc_security_group_ingress_rule.web_https["192.0.2.20/32"].ip_protocol == "tcp"
     )
-    error_message = "La demo web debe limitarse a HTTP desde la IP indicada."
+    error_message = "La demo web debe limitarse a HTTP/HTTPS desde la IP indicada."
   }
 }
 

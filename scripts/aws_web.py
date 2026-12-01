@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Prepara acceso HTTP por /32 y solo aplica si el plan modifica reglas web propias."""
+"""Prepara HTTPS y redireccion HTTP por /32; solo aplica cambios en esas reglas."""
 import argparse
 import ipaddress
 import json
@@ -25,30 +25,38 @@ def validate_web_plan(plan, cidr):
     if len(groups) != 1 or not re.fullmatch(r'sg-[a-f0-9]{8,17}', groups[0] or ''):
         raise ValueError('El plan no identifica el grupo existente del servidor.')
     group = groups[0]
-    planned = [item for item in resources if item['address'].startswith('aws_vpc_security_group_ingress_rule.web[')]
-    if len(planned) != 1:
-        raise ValueError('Se esperaba exactamente una regla web para la IP solicitada.')
+    expected = {'web': 80, 'web_https': 443}
+    planned = {item['address']: item['values'] for item in resources
+               if any(item['address'].startswith('aws_vpc_security_group_ingress_rule.' + name + '[') for name in expected)}
+    addresses = {'aws_vpc_security_group_ingress_rule.' + name + '["' + cidr + '"]': port
+                 for name, port in expected.items()}
+    if set(planned) != set(addresses):
+        raise ValueError('Se esperan exactamente las reglas HTTP y HTTPS para la IP solicitada.')
 
-    def check_rule(values):
+    def check_rule(values, port, requested_cidr=cidr):
         if not values or values.get('security_group_id') != group or values.get('ip_protocol') != 'tcp' or \
-                values.get('from_port') != 80 or values.get('to_port') != 80 or values.get('cidr_ipv4') != cidr:
-            raise ValueError('La regla prevista no coincide con HTTP y la IP solicitada.')
-    check_rule(planned[0]['values'])
+                values.get('from_port') != port or values.get('to_port') != port or values.get('cidr_ipv4') != requested_cidr:
+            raise ValueError('La regla prevista no coincide con el puerto y la IP solicitada.')
+    for address, values in planned.items():
+        check_rule(values, addresses[address])
     changes = 0
     for item in plan.get('resource_changes', []):
         actions = item['change']['actions']
         if actions == ['no-op'] or (item.get('mode') == 'data' and actions == ['read']):
             continue
-        if not re.fullmatch(r'aws_vpc_security_group_ingress_rule\.web\["[0-9./]+"\]', item['address']):
+        match = re.fullmatch(r'aws_vpc_security_group_ingress_rule\.(web|web_https)\["([0-9./]+)"\]', item['address'])
+        if not match:
             raise ValueError('El plan cambia otros recursos. No se aplico; revisar la salida de Terraform.')
+        port = expected[match.group(1)]
         if any(action not in ('create', 'update', 'delete') for action in actions):
             raise ValueError('Accion de Terraform inesperada.')
         if 'create' in actions or 'update' in actions:
-            check_rule(item['change'].get('after'))
+            if match.group(2) != cidr:
+                raise ValueError('El plan agrega una IP web no solicitada.')
+            check_rule(item['change'].get('after'), port)
         if 'delete' in actions:
             previous = item['change'].get('before', {})
-            if previous.get('security_group_id') != group or previous.get('from_port') != 80 or previous.get('to_port') != 80:
-                raise ValueError('La regla anterior no corresponde al acceso web propio.')
+            check_rule(previous, port, match.group(2))
         changes += 1
     return changes
 
@@ -77,7 +85,7 @@ def main():
     subprocess.run(base + ['plan', '-input=false', '-no-color', '-var-file=' + str(parameters), '-out=' + str(plan)], check=True)
     output = subprocess.run(base + ['show', '-json', str(plan)], stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=True)
     count = validate_web_plan(json.loads(output.stdout), cidr)
-    print('Plan verificado: solo reglas HTTP del servidor para ' + cidr + '.', flush=True)
+    print('Plan verificado: solo reglas HTTP/HTTPS del servidor para ' + cidr + '.', flush=True)
     if not args.apply:
         print('Para aplicarlo, repeti el comando agregando --apply.', flush=True)
         return
@@ -88,7 +96,7 @@ def main():
     inventory = subprocess.run(base + ['output', '-json', 'inventory'], stdout=subprocess.PIPE, check=True)
     server = json.loads(inventory.stdout)['server']
     address = str(ipaddress.IPv4Address(server['public_ip']))
-    print('Tienda HTTP autorizada desde tu IP: http://' + address + '/', flush=True)
+    print('Tienda HTTPS autorizada desde tu IP: https://' + address + '/', flush=True)
 
 
 if __name__ == '__main__':

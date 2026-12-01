@@ -161,7 +161,7 @@ class WorkflowTests(unittest.TestCase):
     def test_apply_reuses_existing_steps_in_order_then_backs_up(self):
         self.run_workflow(apply=True)
         steps = [Path(command[1]).name for command in self.calls if command[0] == sys.executable]
-        self.assertEqual(steps, ['aws_k3s.py', 'aws_deploy.py', 'aws_web.py'])
+        self.assertEqual(steps, ['aws_k3s.py', 'aws_deploy.py', 'aws_tls.py', 'aws_web.py'])
         self.assertTrue(any('apply' in command for command in self.calls))
         self.assertEqual(self.backup_calls, 1)
 
@@ -169,6 +169,12 @@ class WorkflowTests(unittest.TestCase):
         with self.assertRaises(subprocess.CalledProcessError):
             self.run_workflow(apply=True, failure='aws_k3s.py')
         self.assertFalse(any(str(value).endswith('aws_deploy.py') for command in self.calls for value in command))
+        self.assertEqual(self.backup_calls, 1)
+
+    def test_failed_tls_check_stops_before_opening_the_public_ports(self):
+        with self.assertRaises(subprocess.CalledProcessError):
+            self.run_workflow(apply=True, failure='aws_tls.py')
+        self.assertFalse(any(str(value).endswith('aws_web.py') for command in self.calls for value in command))
         self.assertEqual(self.backup_calls, 1)
 
     def test_backup_failure_is_reported_instead_of_silent_success(self):
