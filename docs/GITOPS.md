@@ -207,6 +207,32 @@ La consulta directa encontro `web` con 3 replicas actualizadas, listas y disponi
 el resumen original y esas comprobaciones. Las capturas anteriores corresponden al
 primer sync, antes de esta modificacion.
 
+## Cambio de tres a cuatro réplicas
+
+La siguiente demostración modificó solamente `count` de la web en el overlay GitOps.
+El PR #8 dejó el commit `ec8abc3e8515e65230f7b5c70d9b35ecbda68cfd` en `main`.
+La [pipeline de ese commit](https://github.com/jesusarnedo9/tienda-cloud/actions/runs/46555618458)
+terminó correctamente antes del sync manual. Argo respondió `Synced`, `Healthy` y
+`Succeeded`; Prometheus confirmó cuatro réplicas disponibles.
+
+La [evidencia de la demostración](evidence/gitops-four-replicas-2026-11-30.json)
+conserva ambos resúmenes originales. Es un cambio de configuración declarada en Git;
+las imágenes de la tienda siguen fijadas a la misma release por digest.
+
+## Reversión a tres réplicas desde Git
+
+El PR #9 restauró `count: 3` y dejó el commit
+`b3f0788dee44bc484889fca895ee9707930c5e1c` en `main`. Después de que su
+[pipeline](https://github.com/jesusarnedo9/tienda-cloud/actions/runs/46560713123)
+terminara correctamente, se solicitó otro sync manual. Argo alcanzó `Synced`,
+`Healthy` y `Succeeded`. Prometheus volvió a informar tres réplicas disponibles
+junto con los dos nodos. La web, su salud y el catálogo respondieron HTTP 200.
+
+La [evidencia de la reversión](evidence/gitops-return-three-2026-11-30.json)
+conserva las revisiones y los estados. La [captura final de Grafana](evidence/grafana-aws-final-2026-11-30.png)
+muestra el descenso de cuatro a tres. Se restauró un valor de configuración mediante
+otro PR; no se modificaron las imágenes, los pedidos ni las migraciones.
+
 ## Referencias
 
 - [Instalacion y matriz de versiones](https://argo-cd.readthedocs.io/en/stable/operator-manual/installation/).

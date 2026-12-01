@@ -1,0 +1,135 @@
+{
+  "checked_at": "2026-12-01T01:36:07Z",
+  "web_replicas": 3,
+  "deleted_pod": {
+    "name": "web-75d6b77fcf-5n6nz",
+    "uid": "07ffa0db-9366-4a3a-a0fa-a2d43f074a1b"
+  },
+  "replacement_pod": {
+    "name": "web-75d6b77fcf-k22lm",
+    "uid": "b8b0736a-76e1-4643-9bff-72b8dcf6e9c7"
+  },
+  "ready_web_pods_after": 3,
+  "recovery_seconds_observed": 3.65,
+  "database_before": {
+    "pod_uid": "24f27cd7-2c41-4781-9a42-d70ee6d68478",
+    "pvc_uid": "81866b14-17c5-481d-b2e1-bca84530ac8a",
+    "pvc_phase": "Bound"
+  },
+  "database_after": {
+    "pod_uid": "24f27cd7-2c41-4781-9a42-d70ee6d68478",
+    "pvc_uid": "81866b14-17c5-481d-b2e1-bca84530ac8a",
+    "pvc_phase": "Bound"
+  },
+  "scope": "Reemplazo deliberado de un pod web; no prueba caida de nodo, base de datos ni alta disponibilidad del control plane.",
+  "origin": "http://3.237.71.236",
+  "external_probe": {
+    "requests": 20,
+    "http_200": 20,
+    "errors": 0,
+    "scope": "Solicitudes HTTP secuenciales durante esta prueba breve; no garantiza ausencia de errores entre muestras."
+  },
+  "source": "Prueba real ejecutada por SSH sobre el cluster de esta sesion, con verificacion de propietarios del pod y sondeo HTTP externo.",
+  "samples": [
+    {
+      "at": "2026-12-01T01:35:58.343289+00:00",
+      "path": "/health",
+      "http": 200
+    },
+    {
+      "at": "2026-12-01T01:35:58.792244+00:00",
+      "path": "/api/products?limit=1",
+      "http": 200
+    },
+    {
+      "at": "2026-12-01T01:35:59.862420+00:00",
+      "path": "/health",
+      "http": 200
+    },
+    {
+      "at": "2026-12-01T01:36:00.199131+00:00",
+      "path": "/api/products?limit=1",
+      "http": 200
+    },
+    {
+      "at": "2026-12-01T01:36:01.264010+00:00",
+      "path": "/health",
+      "http": 200
+    },
+    {
+      "at": "2026-12-01T01:36:01.626622+00:00",
+      "path": "/api/products?limit=1",
+      "http": 200
+    },
+    {
+      "at": "2026-12-01T01:36:02.685915+00:00",
+      "path": "/health",
+      "http": 200
+    },
+    {
+      "at": "2026-12-01T01:36:03.045057+00:00",
+      "path": "/api/products?limit=1",
+      "http": 200
+    },
+    {
+      "at": "2026-12-01T01:36:04.163600+00:00",
+      "path": "/health",
+      "http": 200
+    },
+    {
+      "at": "2026-12-01T01:36:04.507327+00:00",
+      "path": "/api/products?limit=1",
+      "http": 200
+    },
+    {
+      "at": "2026-12-01T01:36:05.578145+00:00",
+      "path": "/health",
+      "http": 200
+    },
+    {
+      "at": "2026-12-01T01:36:05.929643+00:00",
+      "path": "/api/products?limit=1",
+      "http": 200
+    },
+    {
+      "at": "2026-12-01T01:36:06.993586+00:00",
+      "path": "/health",
+      "http": 200
+    },
+    {
+      "at": "2026-12-01T01:36:07.353819+00:00",
+      "path": "/api/products?limit=1",
+      "http": 200
+    },
+    {
+      "at": "2026-12-01T01:36:08.422850+00:00",
+      "path": "/health",
+      "http": 200
+    },
+    {
+      "at": "2026-12-01T01:36:08.761815+00:00",
+      "path": "/api/products?limit=1",
+      "http": 200
+    },
+    {
+      "at": "2026-12-01T01:36:09.843568+00:00",
+      "path": "/health",
+      "http": 200
+    },
+    {
+      "at": "2026-12-01T01:36:10.188322+00:00",
+      "path": "/api/products?limit=1",
+      "http": 200
+    },
+    {
+      "at": "2026-12-01T01:36:11.261503+00:00",
+      "path": "/health",
+      "http": 200
+    },
+    {
+      "at": "2026-12-01T01:36:11.600742+00:00",
+      "path": "/api/products?limit=1",
+      "http": 200
+    }
+  ]
+}

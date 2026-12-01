@@ -456,7 +456,7 @@ no se presenta como una ejecución en AWS.
 Los mocks sustituyen las respuestas del proveedor; no comprueban permisos ni cuotas
 reales de la cuenta. Esa información se revisa con el laboratorio activo.
 
-## Siguiente paso: GitOps
+## GitOps y monitoreo
 
 La [guia de Argo CD](../../docs/GITOPS.md) describe la adopcion de los recursos de
 aplicacion. La base y las migraciones mantienen su preparacion actual. Una vez que
@@ -464,7 +464,39 @@ la Application existe, el despliegue manual se detiene para evitar competir con 
 los cambios se sincronizan desde Git. La instalacion se probo primero en local y
 el primer sync manual real en AWS termino `Synced`, `Healthy` y `Succeeded`. La
 [evidencia de GitOps en AWS](../../docs/evidence/argocd-aws-2026-11-30.json) registra
-el commit con CI aprobada y la comprobacion externa posterior.
+el commit con CI aprobada y la comprobacion externa posterior. Prometheus y Grafana
+también se instalaron en AWS; la [guía de observabilidad](../../docs/OBSERVABILIDAD.md)
+detalla su alcance. El [recorrido completo](../../docs/DEMOSTRACION.md) reúne el arranque,
+los accesos, las pruebas y el cierre de una sesión.
+
+## Cambios en la IP de la terminal del laboratorio
+
+La terminal del laboratorio y nuestra computadora tienen IP públicas distintas. En una
+misma sesión, la terminal pasó de `52.41.40.191` a `52.10.73.249`. La tienda seguía sana
+y los túneles desde Windows funcionaban, pero el helper de GitOps no podía completar
+el chequeo SSH y todavía no había solicitado la sincronización a Argo.
+
+Se preparó otro plan con la IP de salida actual:
+
+```bash
+curl -4 https://checkip.amazonaws.com
+bash scripts/aws-lab-plan.sh
+```
+
+El plan mostró dos reglas nuevas y dos eliminadas: SSH 22 y API 6443 pasaban de la
+IP anterior a la nueva, ambas /32. Se revisaron los recursos y se aplicó ese plan,
+sin reemplazar las instancias. Después el sync terminó correctamente. La regla de la
+computadora se mantuvo aparte. Antes de aplicar un plan de recuperación, comprobar
+que sus cambios estén limitados a las reglas previstas; otros cambios requieren revisión.
+
+Si el helper informa `SSH no respondio a tiempo`, el fallo puede estar en ese chequeo
+previo. No demuestra que Argo haya comenzado una operación ni que la aplicación haya
+fallado. Consultar el panel o el estado actual antes de repetir una sincronización.
+
+La PEM vigente también debe estar en las dos ubicaciones que se usen: el laboratorio
+y Windows. Comparar sus huellas con `ssh-keygen -lf` confirma que son la misma clave.
+La huella ED25519 del servidor es otra identidad: se obtiene mediante AWS y debe
+coincidir con el servidor recibido por red.
 
 ## Referencias
 

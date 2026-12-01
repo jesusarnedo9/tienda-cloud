@@ -1,16 +1,21 @@
 # Tienda Cloud
 
-Tienda de accesorios de tecnología desarrollada para aprender el recorrido completo:
-aplicación, contenedores, pruebas y despliegue. Hoy funcionan el catálogo, el carrito
-y la creación de pedidos de prueba en local y en una primera sesión de AWS Academy.
+[![CI](https://github.com/jesusarnedo9/tienda-cloud/actions/workflows/ci.yml/badge.svg)](https://github.com/jesusarnedo9/tienda-cloud/actions/workflows/ci.yml)
 
-Incluye un workflow de GitHub Actions con pruebas, escaneo de imágenes y publicación
-en GHCR. También tiene un despliegue local en Kubernetes, con réplicas, migraciones y
-almacenamiento persistente. Terraform ya creó la red y dos instancias en AWS Academy,
-y ambos nodos quedaron listos con K3s. La tienda pasó su primer despliegue y chequeo
-de pedido dentro de AWS. Argo CD ya completo su primer sync manual desde Git en
-AWS, con estado `Synced` y `Healthy`. Los siguientes hitos son observabilidad y
-entregas progresivas.
+Tienda de accesorios de tecnología construida para practicar el recorrido completo de
+una entrega: desarrollar, probar, publicar imágenes y ejecutar la aplicación en AWS.
+Incluye catálogo, carrito y pedidos ficticios con control de stock e idempotencia.
+
+El proyecto usa Docker, GitHub Actions y GHCR; Terraform prepara la red y dos EC2 con
+Kubernetes K3s. Argo CD aplica los manifiestos desde Git mediante una sincronización
+manual que exige CI aprobada. Prometheus y Grafana permiten consultar métricas reales
+de los nodos, contenedores y réplicas.
+
+La instalación y el monitoreo se comprobaron en AWS Academy. También probamos un
+pedido por HTTP y su reintento, el reemplazo de un pod web y un cambio de réplicas
+desde Git y su reversión a la configuración anterior. La
+[guía de demostración](docs/DEMOSTRACION.md) reúne los pasos y las evidencias. El entorno del laboratorio es temporal: las IP de las capturas no son una
+demo permanente.
 
 ## Qué funciona
 
@@ -51,6 +56,38 @@ no son servicios con bases de datos completamente independientes.
 - `orders_app` puede leer productos, actualizar solamente la columna `stock` e insertar
   y consultar pedidos y sus líneas. No puede cambiar precios ni borrar pedidos.
 - La cuenta administradora se usa para inicializar y migrar el esquema.
+
+## Arquitectura en AWS
+
+Terraform crea una VPC, una subred pública y dos EC2: un servidor K3s y un worker.
+La entrada a la tienda usa HTTP por el servidor, restringido a la IPv4 del operador.
+Argo y Grafana se abren mediante túneles SSH hacia servicios internos.
+
+```mermaid
+flowchart LR
+    navegador["Navegador del operador"] -->|"HTTP 80 desde su IP /32"| entrada["Traefik Ingress"]
+    subgraph cluster["K3s en dos EC2"]
+        entrada --> web["Web Nginx"]
+        web --> catalog["API catalog FastAPI"]
+        web --> orders["API orders FastAPI"]
+        catalog --> db[("PostgreSQL y PVC")]
+        orders --> db
+        argo["Argo CD"] -->|"Aplica configuración"| web
+        argo --> catalog
+        argo --> orders
+        grafana["Grafana"] -->|"Consulta"| prometheus["Prometheus"]
+        prometheus -->|"Recopila métricas"| metricas["Exportadores y kubelet"]
+    end
+    git["Manifiestos versionados en Git"] -->|"Sync manual con CI aprobada"| argo
+    ghcr["GHCR imágenes por digest"] -.->|"Descarga de las imágenes elegidas"| web
+    ghcr -.-> catalog
+    ghcr -.-> orders
+```
+
+Las dos APIs tienen dos réplicas. El overlay GitOps define las réplicas de la web;
+la demostración cambia ese valor sin construir otra imagen. PostgreSQL y el control
+plane tienen una sola instancia. Tener réplicas de las aplicaciones no convierte a toda
+la plataforma en una instalación de alta disponibilidad.
 
 ## Ejecutar en Kubernetes local
 
@@ -345,7 +382,7 @@ HTTP 200, salud `ok` y cinco productos. La [evidencia de la segunda sesión](doc
 separa esos resultados de los controles requeridos por el script. Los detalles están
 en la [guía del laboratorio](infra/aws-lab/README.md).
 
-## GitOps: primera integracion
+## GitOps
 
 Argo CD administra las APIs, la web y su configuracion a partir de Git. El primer
 alcance conserva la DB y las migraciones con su preparacion actual. La sincronizacion
@@ -364,19 +401,34 @@ El panel de AWS tambien se abrio por un tunel SSH y mostro el mismo commit sincr
 
 ![Primer sync manual de Argo CD en AWS](docs/evidence/argocd-aws-status-2026-11-30.png)
 
-## Observabilidad inicial
+## Observabilidad
 
-Preparamos Prometheus y Grafana con Helm para consultar CPU, memoria y replicas de la
-tienda. La plataforma usa versiones y digests fijados, servicios internos y acceso por
-tunel. El dashboard se define en Git; la clave de Grafana se genera fuera del repositorio.
-La [guia de observabilidad](docs/OBSERVABILIDAD.md) explica los componentes, la instalacion
-y los limites de esta primera version. La prueba local ya recibio metricas y comprobo
-el dashboard y su datasource. La primera ejecucion en AWS queda pendiente.
+Prometheus y Grafana se instalan con Helm y versiones verificadas. El dashboard muestra
+CPU y memoria de los dos nodos y de los contenedores, junto con las réplicas disponibles
+de la web. Los paneles quedan internos y su acceso se realiza mediante SSH.
+
+La [comprobación de AWS](docs/evidence/aws-session3-2026-11-30.json) registra dos nodos,
+Grafana y su datasource correctos, un pedido real HTTP 201 y un reintento que recuperó
+el mismo pedido. El cambio a cuatro réplicas se confirmó tanto en Argo como en
+[Prometheus](docs/evidence/gitops-four-replicas-2026-11-30.json). Otro PR restauró las
+tres réplicas y completó [la reversión de configuración](docs/evidence/gitops-return-three-2026-11-30.json)
+con Argo `Synced` y `Healthy` y la tienda respondiendo HTTP 200.
+
+![Grafana en AWS: dos nodos y vuelta de cuatro a tres réplicas](docs/evidence/grafana-aws-final-2026-11-30.png)
+
+También [reemplazamos un pod web](docs/evidence/web-recovery-aws-2026-11-30.json):
+volvieron a quedar tres réplicas listas en 3,65 segundos observados. Las 20 consultas
+HTTP de esa prueba respondieron 200 y la DB conservó el mismo pod y PVC.
+
+La [guía de observabilidad](docs/OBSERVABILIDAD.md) explica la instalación y el acceso.
+Las métricas son de infraestructura; el dashboard todavía no mide pedidos ni latencia
+de negocio. El almacenamiento de Prometheus es temporal, con retención de seis horas.
 
 ## Archivos principales
 
 | Archivo | Función |
 | --- | --- |
+| `docs/DEMOSTRACION.md` | Preparación de una sesión, recorrido de demostración y cierre del entorno. |
 | `.github/workflows/ci.yml` | Eventos, jobs y artifacts de GitHub Actions. |
 | `scripts/ci.sh` | Validaciones, pruebas aisladas y exportación de imágenes verificadas. |
 | `scripts/export-images.sh` | Exporta las imágenes usadas por los contenedores de CI. |
@@ -435,9 +487,18 @@ El volumen mantiene productos, stock y pedidos al recrear contenedores. La migra
 vuelve a verificar sus versiones sin reiniciar los datos. Para incorporar cambios de
 código, usar `docker compose up --build -d --wait`.
 
-## Siguientes hitos
+## Alcance de esta versión
 
-- Incorporar análisis estático de código y ampliar los controles de seguridad.
-- Incorporar TLS con una configuración reproducible para el acceso desde nuestra computadora.
-- Agregar metricas y entregas progresivas sobre el flujo GitOps que ya funciona.
-- Incorporar control de acceso antes de permitir uso público con datos de usuarios.
+Es una demostración con datos ficticios, sin pagos ni datos personales. La tienda no
+implementa autenticación y su acceso HTTP se limita a una IPv4 /32. Los paneles viajan
+por túneles SSH; eso no implica TLS de extremo a extremo en la aplicación.
+
+Las imágenes se publican desde CI y se eligen por digest en los manifiestos. La publicación
+no cambia por sí sola el clúster: hace falta actualizar las referencias en Git y solicitar
+la sincronización. La demostración de reversión modifica configuración de réplicas;
+no demuestra una reversión de datos ni de migraciones.
+
+No se implementaron canary, HPA ni alertas de negocio. PostgreSQL usa almacenamiento
+local del clúster: reemplazar su pod conservando el PVC no equivale a respaldar la base
+ni a sobrevivir a la pérdida de la instancia. Los límites y pruebas de cada componente
+están detallados en las guías enlazadas.

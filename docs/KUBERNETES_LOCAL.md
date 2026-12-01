@@ -5,10 +5,10 @@ pasaron la pipeline y se publicaron en GHCR. No volvemos a construirlas. La vers
 fijada es el commit `450f9e55887a3fb05cba3c7128f448f622204181`, guardado en
 `deploy/releases/450f9e5.json` junto con los digests y la ejecución de GitHub.
 Publicar otra versión en GHCR no cambia automáticamente el clúster: primero se actualizan
-las referencias de los manifiestos. La sincronización mediante GitOps se agrega después.
+las referencias de los manifiestos. La sincronización de AWS está detallada en la [guía de GitOps](GITOPS.md).
 
-La idea es entender y probar la orquestación antes de sumar la infraestructura de AWS.
-Terraform y el despliegue en AWS se incorporan en el siguiente hito.
+Este entorno permite probar la orquestación en la computadora. La instalación de AWS
+con Terraform y dos nodos K3s tiene su propia [guía del laboratorio](../infra/aws-lab/README.md).
 
 ## Qué cambia respecto a Compose
 
@@ -195,13 +195,13 @@ Para repetir la validación de manifiestos con Git Bash:
 & 'C:\Program Files\Git\bin\bash.exe' scripts/check-kubernetes.sh
 ```
 
-## Qué sigue
+## Relación con el entorno de AWS
 
-El siguiente paso es crear la infraestructura de AWS con Terraform y adaptar el clúster
-al laboratorio: permisos reales disponibles, red, acceso, almacenamiento y sesiones que
-se destruyen. Después incorporaremos GitOps, métricas y entregas progresivas. Las dos
-réplicas locales sirven para aprender y probar reemplazos de pods; un único nodo no
-protege frente a la pérdida del host.
+El entorno local conserva dos réplicas por aplicación y un solo nodo kind. AWS usa dos
+EC2 creadas por Terraform, Argo CD para los recursos de aplicación y Prometheus con
+Grafana para las métricas. Los dos entornos mantienen las referencias de imagen por
+digest y sus propias bases de datos. La [guía de demostración](DEMOSTRACION.md) reúne
+los pasos de AWS. Un único nodo local no protege frente a la pérdida del host.
 
 ## Referencias
 
