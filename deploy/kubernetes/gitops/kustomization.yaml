@@ -4,7 +4,7 @@ resources:
   - ../aws-lab
 replicas:
   - name: web
-    count: 4
+    count: 3
 patches:
   - target:
       kind: Namespace
