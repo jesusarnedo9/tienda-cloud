@@ -1,0 +1,73 @@
+{
+  "source": "Resumenes originales recuperados por SSH despues del sync de Git y consulta directa a Prometheus.",
+  "origin": "http://3.237.71.236",
+  "ci": {
+    "run_id": 46555618458,
+    "conclusion": "success",
+    "revision": "ec8abc3e8515e65230f7b5c70d9b35ecbda68cfd"
+  },
+  "monitoring": {
+    "checked_at": "2026-12-01T02:12:49Z",
+    "nodes_with_metrics": 2,
+    "web_desired_replicas": 4,
+    "web_available_replicas_in_prometheus": 4,
+    "container_memory_series": 9,
+    "grafana_database": "ok",
+    "grafana_datasource_health": "OK",
+    "dashboard_uid": "tienda-cloud",
+    "scope": "Metricas de nodos, contenedores y replicas; no mide aun pedidos ni latencia de negocio."
+  },
+  "gitops": {
+    "checked_at": "2026-12-01T02:10:42Z",
+    "application_exists": true,
+    "application": "tienda-cloud",
+    "sync": "Synced",
+    "health": "Healthy",
+    "revision": "ec8abc3e8515e65230f7b5c70d9b35ecbda68cfd",
+    "operation_phase": "Succeeded",
+    "conditions": []
+  },
+  "current_node_count": [
+    {
+      "metric": {},
+      "value": [
+        1796091411.701,
+        "2"
+      ]
+    }
+  ],
+  "recent_node_counts": [
+    [
+      1796091306.695,
+      "2"
+    ],
+    [
+      1796091321.695,
+      "2"
+    ],
+    [
+      1796091336.695,
+      "2"
+    ],
+    [
+      1796091351.695,
+      "2"
+    ],
+    [
+      1796091366.695,
+      "2"
+    ],
+    [
+      1796091381.695,
+      "2"
+    ],
+    [
+      1796091396.695,
+      "2"
+    ],
+    [
+      1796091411.695,
+      "2"
+    ]
+  ]
+}

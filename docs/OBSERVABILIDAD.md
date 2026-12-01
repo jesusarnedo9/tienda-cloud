@@ -96,11 +96,11 @@ python3 scripts/aws_monitoring.py --action access
 Abrir `tienda-cloud/output/aws/grafana-access.json` desde Files. Contiene el usuario y
 la contrasena; no pegar ese archivo en el chat ni guardarlo en Git.
 
-Con la PEM y la regla SSH /32 que ya usamos para Argo, abrir otra terminal PowerShell.
+Con la PEM vigente descargada en Windows y la regla SSH /32 del operador, abrir otra terminal PowerShell. La PEM del laboratorio y la de Windows son archivos separados; actualizar una no modifica la otra.
 Reemplazar `IP_EC2` por la IP vigente y conservar la verificacion de su huella SSH:
 
 ```powershell
-ssh -i "C:\Users\Jesus\.ssh\labsuser.pem" -o HostKeyAlgorithms=ssh-ed25519 -o ExitOnForwardFailure=yes -L 127.0.0.1:8091:127.0.0.1:8091 ec2-user@IP_EC2 "sudo -n k3s kubectl -n monitoring port-forward --address 127.0.0.1 svc/monitoring-grafana 8091:80"
+ssh -i "C:\ruta\sesion-actual.pem" -o HostKeyAlgorithms=ssh-ed25519 -o ExitOnForwardFailure=yes -L 127.0.0.1:8091:127.0.0.1:8091 ec2-user@IP_EC2 "sudo -n k3s kubectl -n monitoring port-forward --address 127.0.0.1 svc/monitoring-grafana 8091:80"
 ```
 
 Mantener la terminal abierta y entrar en `http://localhost:8091/d/tienda-cloud`.
@@ -119,8 +119,21 @@ Las pruebas de los helpers cubren configuracion, descargas corruptas, extraccion
 limitada al binario esperado, conservacion de credenciales y aceptacion de metricas.
 La [prueba local real](evidence/monitoring-local-2026-11-30.json) termino con metricas
 del nodo, las dos replicas de la web local, siete series de memoria de contenedores,
-Grafana y datasource `OK`, y el dashboard provisionado. La primera instalacion en AWS
-queda pendiente; se espera observar dos nodos y las tres replicas de la web de esa sesion.
+Grafana y datasource `OK`, y el dashboard provisionado.
+
+La instalación en AWS también terminó correctamente. El resumen original de la
+[tercera sesión](evidence/aws-session3-2026-11-30.json) registra dos nodos, tres réplicas
+disponibles y ocho series de memoria de contenedores. Después de aplicar el cambio desde
+Git, la [consulta de cuatro réplicas](evidence/gitops-four-replicas-2026-11-30.json)
+confirmó cuatro disponibles y nueve series. El operador abrió el dashboard mediante SSH.
+
+Para las capturas conviene seleccionar `Last 15 minutes` y pulsar `Refresh`, de modo
+que el intervalo corresponda a la ejecución actual. La primera captura de cuatro
+réplicas mostraba un nodo en ese panel; no se utiliza ese valor como evidencia de dos.
+El JSON conserva la consulta directa posterior a Prometheus, que devolvió dos nodos
+junto con sus ocho últimas muestras. La [captura final](evidence/grafana-aws-final-2026-11-30.png),
+con `Last 15 minutes`, muestra dos nodos y la vuelta de cuatro a tres réplicas. El
+[resumen de la reversión](evidence/gitops-return-three-2026-11-30.json) confirma ese estado.
 
 ## Referencias
 

@@ -1,0 +1,74 @@
+{
+  "checked_at": "2026-12-01T02:34:12Z",
+  "gitops": {
+    "checked_at": "2026-12-01T02:31:21Z",
+    "application_exists": true,
+    "application": "tienda-cloud",
+    "sync": "Synced",
+    "health": "Healthy",
+    "revision": "b3f0788dee44bc484889fca895ee9707930c5e1c",
+    "operation_phase": "Succeeded",
+    "conditions": []
+  },
+  "monitoring": {
+    "checked_at": "2026-12-01T02:31:51Z",
+    "nodes_with_metrics": 2,
+    "web_desired_replicas": 3,
+    "web_available_replicas_in_prometheus": 3,
+    "container_memory_series": 8,
+    "grafana_database": "ok",
+    "grafana_datasource_health": "OK",
+    "dashboard_uid": "tienda-cloud",
+    "scope": "Metricas de nodos, contenedores y replicas; no mide aun pedidos ni latencia de negocio."
+  },
+  "current_application": {
+    "revision": "b3f0788dee44bc484889fca895ee9707930c5e1c",
+    "sync": "Synced",
+    "health": "Healthy",
+    "phase": "Succeeded",
+    "pending_operation": false
+  },
+  "deployments": [
+    {
+      "name": "catalog",
+      "desired": 2,
+      "ready": 2,
+      "available": 2
+    },
+    {
+      "name": "orders",
+      "desired": 2,
+      "ready": 2,
+      "available": 2
+    },
+    {
+      "name": "web",
+      "desired": 3,
+      "ready": 3,
+      "available": 3
+    }
+  ],
+  "origin": "http://3.237.71.236",
+  "ci": {
+    "run_id": 46560713123,
+    "conclusion": "success",
+    "revision": "b3f0788dee44bc484889fca895ee9707930c5e1c"
+  },
+  "source": "Resumenes originales del servidor, estado actual de la Application y Deployments consultados por SSH verificado; HTTP desde la computadora del operador.",
+  "external_http": [
+    {
+      "path": "/",
+      "http": 200
+    },
+    {
+      "path": "/health",
+      "http": 200
+    },
+    {
+      "path": "/api/products",
+      "http": 200,
+      "products": 5
+    }
+  ],
+  "scope": "Reversion de la configuracion de web de cuatro a tres replicas mediante otro PR y sync manual; no es una reversion de imagen, esquema ni datos."
+}
