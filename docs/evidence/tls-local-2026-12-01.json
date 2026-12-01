@@ -1,0 +1,29 @@
+{
+  "checked_at": "2026-12-01T03:32:42Z",
+  "public_ip": "8.8.8.8",
+  "certificate_sha256": "43830c4b699b824f6f7048287a90595f06b7a1d581555425ec7ca3a6cf07576b",
+  "expires": "Dec  8 03:29:53 2026 GMT",
+  "https_routes": [
+    {
+      "path": "/",
+      "http": 200
+    },
+    {
+      "path": "/health",
+      "http": 200
+    },
+    {
+      "path": "/api/products",
+      "http": 200,
+      "product_count": 5
+    }
+  ],
+  "http_redirect_status": 301,
+  "http_redirect_location": "https://8.8.8.8/health",
+  "certificate_validation": "Cadena confiada explicitamente con el certificado exportado y SAN IP verificado; sin desactivar la validacion TLS.",
+  "scope": "TLS hasta Traefik con certificado autofirmado de laboratorio. El trafico interno de aplicacion sigue usando HTTP.",
+  "environment": "Docker local: Traefik 3.7.15 y backend Compose de Tienda Cloud; no AWS ni HelmChartConfig real.",
+  "traefik_image": "rancher/mirrored-library-traefik@sha256:0f6150202bc1fed72a7bd2107460eaa510e5b8a905f3fdb5b84f2c8619c33368",
+  "test_certificate_ip": "8.8.8.8 solo identifica el certificado de prueba; las conexiones TLS se hacen a loopback, sin trafico a esa IP externa.",
+  "helper_unit_tests": 137
+}

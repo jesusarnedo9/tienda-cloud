@@ -29,7 +29,7 @@ variable "admin_cidrs" {
 }
 
 variable "web_cidrs" {
-  description = "IP autorizadas para la demo HTTP, cada una con /32. Vacio mantiene la web cerrada desde Internet."
+  description = "IP autorizadas para HTTPS y su redireccion HTTP, cada una con /32. Vacio mantiene la web cerrada desde Internet."
   type        = set(string)
   default     = []
   validation {

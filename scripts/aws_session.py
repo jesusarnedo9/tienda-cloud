@@ -25,7 +25,7 @@ BASE_RESOURCES = {
     'aws_vpc_security_group_ingress_rule.api_nodes', 'aws_vpc_security_group_ingress_rule.kubelet',
     'aws_vpc_security_group_ingress_rule.flannel', 'aws_instance.server',
 }
-RULE_ADDRESS = r'aws_vpc_security_group_ingress_rule\.(ssh|api_admin|web)\["[0-9./]+"\]'
+RULE_ADDRESS = r'aws_vpc_security_group_ingress_rule\.(ssh|api_admin|web|web_https)\["[0-9./]+"\]'
 
 
 def private_write(file, data):
@@ -218,7 +218,7 @@ def main():
             raise ValueError('Crea sesion-actual.pem en work con la PEM completa de esta sesion, o indica --key.')
         os.chmod(str(key), 0o600)
         region = region_for_session(args.region)
-        print('[1/5] Verificando sesion de AWS y correspondencia de la PEM...', flush=True)
+        print('[1/6] Verificando sesion de AWS y correspondencia de la PEM...', flush=True)
         identity = aws_read(region, 'sts', 'get-caller-identity')
         account = identity['Account']
         if not re.fullmatch(r'[0-9]{12}', account):
@@ -230,7 +230,7 @@ def main():
                         'Name=tag:Project,Values=tienda-cloud', 'Name=tag:ManagedBy,Values=Terraform')['Vpcs']
         ensure_tracked_vpcs(vpcs, ROOT / 'output/aws/state' / account / 'terraform.tfstate', account)
         environment = dict(os.environ, AWS_REGION=region, AWS_DEFAULT_REGION=region, AWS_PAGER='')
-        print('[2/5] Preparando el plan de infraestructura...', flush=True)
+        print('[2/6] Preparando el plan de infraestructura...', flush=True)
         subprocess.run(['bash', str(ROOT / 'scripts/aws-lab-plan.sh'), selected], cwd=str(ROOT), env=environment, check=True)
         terraform = ROOT / 'output/tools/terraform/terraform'
         base = [str(terraform), '-chdir=' + str(ROOT / 'infra/aws-lab')]
@@ -242,15 +242,17 @@ def main():
             return
         try:
             subprocess.run(base + ['apply', '-input=false', '-no-color', str(plan)], check=True)
-            print('[3/5] Configurando y comprobando Kubernetes...', flush=True)
+            print('[3/6] Configurando y comprobando Kubernetes...', flush=True)
             subprocess.run([sys.executable, str(ROOT / 'scripts/aws_k3s.py'), '--key', str(key)], cwd=str(ROOT), env=environment, check=True)
-            print('[4/5] Desplegando la tienda y comprobando el pedido...', flush=True)
+            print('[4/6] Desplegando la tienda y comprobando el pedido...', flush=True)
             subprocess.run([sys.executable, str(ROOT / 'scripts/aws_deploy.py'), '--key', str(key)], cwd=str(ROOT), env=environment, check=True)
+            print('[5/6] Preparando y comprobando HTTPS de laboratorio...', flush=True)
+            subprocess.run([sys.executable, str(ROOT / 'scripts/aws_tls.py'), '--key', str(key), '--action', 'install'], cwd=str(ROOT), env=environment, check=True)
             if args.web_ip:
-                print('[5/5] Habilitando HTTP desde la IP de tu computadora...', flush=True)
+                print('[6/6] Habilitando HTTPS desde la IP de tu computadora...', flush=True)
                 subprocess.run([sys.executable, str(ROOT / 'scripts/aws_web.py'), args.web_ip, '--apply'], cwd=str(ROOT), env=environment, check=True)
             else:
-                print('[5/5] Chequeo interno terminado. No se solicito acceso web nuevo.', flush=True)
+                print('[6/6] Chequeo interno terminado. No se solicito acceso web nuevo.', flush=True)
         finally:
             failed = sys.exc_info()[0] is not None
             try:

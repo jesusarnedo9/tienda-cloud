@@ -233,6 +233,18 @@ conserva las revisiones y los estados. La [captura final de Grafana](evidence/gr
 muestra el descenso de cuatro a tres. Se restauró un valor de configuración mediante
 otro PR; no se modificaron las imágenes, los pedidos ni las migraciones.
 
+## Preparación de HTTPS fuera de Argo
+
+La configuración TLS del controlador es parte de la plataforma: `aws_tls.py` administra
+un Secret, el TLSStore predeterminado y un HelmChartConfig de Traefik en `kube-system`.
+Sus archivos públicos están en `deploy/tls`. La clave se genera dentro de EC2 y no entra
+en Git. El helper rechaza configuraciones ajenas antes de modificarlas.
+
+Argo conserva los mismos nueve recursos y permisos de aplicación. El Ingress del overlay
+de AWS declara `websecure` y TLS; no necesita leer la clave privada ni administrar el
+TLSStore. Las APIs y Nginx siguen usando HTTP dentro del clúster. En una instalación
+nueva, el arranque prepara y comprueba TLS antes de que Argo adopte la aplicación.
+
 ## Referencias
 
 - [Instalacion y matriz de versiones](https://argo-cd.readthedocs.io/en/stable/operator-manual/installation/).

@@ -1,0 +1,15 @@
+{
+  "apiVersion": "helm.cattle.io/v1",
+  "kind": "HelmChartConfig",
+  "metadata": {
+    "name": "traefik",
+    "namespace": "kube-system",
+    "labels": {
+      "app.kubernetes.io/managed-by": "tienda-cloud-bootstrap",
+      "app.kubernetes.io/part-of": "tienda-cloud"
+    }
+  },
+  "spec": {
+    "valuesContent": "{\n  \"additionalArguments\": [\n    \"--entryPoints.web.http.redirections.entryPoint.to=websecure\",\n    \"--entryPoints.web.http.redirections.entryPoint.scheme=https\",\n    \"--entryPoints.web.http.redirections.entryPoint.permanent=true\"\n  ]\n}"
+  }
+}

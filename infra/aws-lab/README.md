@@ -92,7 +92,8 @@ clave está registrada con varios nombres, se elige uno con `--key-pair NOMBRE`.
 `--key RUTA` permite usar otra ubicación; el valor predeterminado es `~/sesion-actual.pem`.
 
 Después prepara el plan, aplica la infraestructura, instala K3s, despliega la tienda y
-comprueba un pedido y su reintento. Recién después habilita HTTP desde nuestra IP /32.
+comprueba un pedido y su reintento. Después prepara el certificado y comprueba HTTPS
+en Traefik antes de habilitar 443 y la redirección de 80 desde nuestra IP /32.
 Las credenciales de AWS se quedan en la terminal del laboratorio; las imágenes se
 reutilizan desde GHCR por digest. No se construyen imágenes en las instancias.
 
@@ -113,7 +114,7 @@ Deja una copia fechada en `output/aws/backups` y otra descargable en `work`, fue
 repositorio. Los pasos que fallan detienen los siguientes; no se anuncia un despliegue
 correcto si el chequeo no terminó. Un fallo del respaldo también se informa.
 
-El recorrido unificado pasó las pruebas locales y el operador completó su primera
+El recorrido unificado original pasó las pruebas locales y el operador completó su primera
 ejecución en la sesión del 30 de noviembre, después de un reintento. La comprobación
 externa devolvió HTTP 200, salud `ok` y cinco productos. La [evidencia de esa sesión](../../docs/evidence/aws-session-2026-11-30.json)
 distingue las salidas compartidas, las consultas externas y los controles exigidos por
@@ -341,8 +342,8 @@ el volumen. Sirve para investigar un PVC en `Pending` antes de volver a desplega
 
 El resumen sin credenciales queda en `output/aws/deploy-summary.json`. La comprobación
 HTTP sale del servidor EC2 hacia el Service de la web dentro del clúster. No acredita
-acceso desde Internet. El Ingress usa HTTP en esta etapa y la web está cerrada desde
-Internet cuando `web_cidrs` está vacío.
+acceso desde Internet. La comprobación de HTTPS se hace después sobre Traefik. La web
+permanece cerrada desde Internet cuando `web_cidrs` está vacío.
 
 ## Acceder desde nuestra computadora
 
@@ -359,18 +360,18 @@ python3 scripts/aws_web.py IP_PUBLICA_PC --apply
 ```
 
 El ayudante conserva las variables de la sesión, agrega la IP como `/32` y genera un
-plan. Antes de aplicarlo comprueba que solo cambien reglas HTTP del grupo del servidor:
+plan. Antes de aplicarlo comprueba que solo cambien reglas HTTP/HTTPS del grupo del servidor:
 se detiene si el plan modifica instancias, discos, red u otros recursos. Sin `--apply`
-solo prepara el plan. El resultado esperado para el primer acceso es una regla nueva,
+solo prepara el plan. El resultado esperado para el primer acceso son dos reglas nuevas,
 sin cambios ni eliminaciones de instancias.
 
-La regla habilita TCP 80 desde esa IP únicamente. El servidor sigue usando sus reglas
+Las reglas habilitan TCP 443 y la redirección de TCP 80 desde esa IP únicamente. El servidor sigue usando sus reglas
 existentes para SSH y la API; no se amplía ese acceso al autorizar la web. El ayudante
-muestra la dirección `http://IP_DEL_SERVIDOR/`. El Ingress puede anunciar ambas IP de los
+muestra la dirección `https://IP_DEL_SERVIDOR/`. El Ingress puede anunciar ambas IP de los
 nodos, pero esta regla solo habilita la del servidor.
 
-La demo utiliza HTTP y datos ficticios; todavía no ofrece autenticación ni TLS para
-este acceso. Las contraseñas de PostgreSQL permanecen internas. Si cambia nuestra IP,
+La demo utiliza datos ficticios y HTTPS con certificado autofirmado de laboratorio;
+todavía no ofrece autenticación. Las contraseñas de PostgreSQL permanecen internas. Si cambia nuestra IP,
 volver a ejecutar el ayudante con la nueva; sustituye la regla anterior. El parámetro
 `web_cidrs` queda guardado solo en el archivo local de la sesión y se conserva al volver
 a planificar esa misma cuenta con `aws-lab-plan.sh`.
@@ -425,9 +426,9 @@ configuración y su caché. No monta credenciales de AWS. Ejecuta formato, inici
 sin backend, validación y ocho planes simulados. Las pruebas verifican el tamaño del
 conjunto inicial, uso de clave existente, cifrado, IMDSv2, reglas internas, opción de
 un nodo y rechazo de CIDR abierto, clave ausente y un número excesivo de workers. También comprueban que la web esté cerrada por defecto,
-que la regla opcional use HTTP y /32 y que se rechace el acceso web abierto a Internet.
+que las reglas opcionales usen HTTP/HTTPS y /32 y que se rechace el acceso web abierto a Internet.
 
-Los ayudantes de AWS tienen además 118 pruebas aisladas:
+Los ayudantes de AWS tienen además 141 pruebas aisladas:
 
 ```powershell
 & 'C:\Program Files\Git\bin\bash.exe' scripts/check-bootstrap.sh
@@ -468,6 +469,30 @@ el commit con CI aprobada y la comprobacion externa posterior. Prometheus y Graf
 también se instalaron en AWS; la [guía de observabilidad](../../docs/OBSERVABILIDAD.md)
 detalla su alcance. El [recorrido completo](../../docs/DEMOSTRACION.md) reúne el arranque,
 los accesos, las pruebas y el cierre de una sesión.
+
+## HTTPS en la configuración actual
+
+La base original creó 16 recursos, y las sesiones HTTP con una IP autorizada usaron 17.
+La configuración actual agrega una regla HTTPS 443: con un servidor, un worker y una
+IP web, el arranque nuevo prevé 18 recursos. El plan real sigue siendo la referencia
+antes de aplicar o retirar una sesión.
+
+`aws_session.py --apply` ejecuta `aws_tls.py --action install` después de comprobar la
+tienda por su Service interno y antes de abrir sus puertos públicos. El certificado
+incluye la IP actual y su clave privada se genera dentro de EC2. Se conserva al repetir
+el ayudante; si cambia la IP o queda menos de un día de validez se renueva la identidad
+propia. Si faltan archivos privados o difieren del Secret, el helper se detiene.
+
+Para consultar o recuperar el certificado público:
+
+```bash
+python3 scripts/aws_tls.py --action check
+python3 scripts/aws_tls.py --action certificate
+```
+
+La [guía de HTTPS](../../docs/HTTPS.md) detalla la prueba desde Windows y los límites.
+No hay certificado ni clave privada en los parámetros, el plan o el estado de Terraform.
+Las evidencias anteriores por HTTP describen las sesiones en que se tomaron.
 
 ## Cambios en la IP de la terminal del laboratorio
 

@@ -60,12 +60,13 @@ no son servicios con bases de datos completamente independientes.
 ## Arquitectura en AWS
 
 Terraform crea una VPC, una subred pública y dos EC2: un servidor K3s y un worker.
-La entrada a la tienda usa HTTP por el servidor, restringido a la IPv4 del operador.
+La entrada a la tienda usa HTTPS por el servidor, restringido a la IPv4 del operador.
+HTTP se conserva para redirigir al acceso cifrado.
 Argo y Grafana se abren mediante túneles SSH hacia servicios internos.
 
 ```mermaid
 flowchart LR
-    navegador["Navegador del operador"] -->|"HTTP 80 desde su IP /32"| entrada["Traefik Ingress"]
+    navegador["Navegador del operador"] -->|"HTTPS 443 desde su IP /32"| entrada["Traefik Ingress"]
     subgraph cluster["K3s en dos EC2"]
         entrada --> web["Web Nginx"]
         web --> catalog["API catalog FastAPI"]
@@ -354,7 +355,7 @@ y [los dos nodos listos](docs/evidence/aws-k3s-2026-11-29.json), según las sali
 imágenes verificadas, con dos réplicas por aplicación. Comprueba un pedido por HTTP y
 su idempotencia dentro del clúster. El operador confirmó el despliegue exitoso, el PVC
 `Bound` y la migración `Complete`; quedó registrado en la [evidencia de AWS](docs/evidence/aws-deploy-2026-11-29.json).
-El conjunto de ayudantes tiene 118 pruebas locales, además de ocho planes simulados.
+El conjunto de ayudantes tiene 141 pruebas locales, además de ocho planes simulados.
 El [resumen recuperado de esa sesión](docs/evidence/aws-deploy-details-2026-11-29.json)
 registra un pedido HTTP 201, su reintento con el mismo ID y el stock de 35 a 34.
 El acceso web se habilitó con `scripts/aws_web.py`, solo para una IP /32. La web, su
@@ -400,6 +401,28 @@ operador. La [evidencia de AWS](docs/evidence/argocd-aws-2026-11-30.json) y la
 El panel de AWS tambien se abrio por un tunel SSH y mostro el mismo commit sincronizado.
 
 ![Primer sync manual de Argo CD en AWS](docs/evidence/argocd-aws-status-2026-11-30.png)
+
+## HTTPS de laboratorio
+
+El acceso por la IP de EC2 incorpora un certificado autofirmado, con esa IP en el SAN.
+El ayudante lo genera dentro del servidor, prepara Traefik y comprueba las rutas HTTPS
+con validación del certificado y de la IP. HTTP redirige a HTTPS. Terraform restringe
+ambos puertos a la IP /32 del operador. No se necesita comprar un dominio.
+
+La clave privada permanece en EC2 y en un Secret de Kubernetes; fuera del servidor
+solo se exporta el certificado público. No se guarda en Git ni en el estado de Terraform.
+El navegador muestra una advertencia hasta que confíe en ese certificado. Para las
+comprobaciones se usa el certificado exportado, sin desactivar la validación TLS.
+
+La [prueba local](docs/evidence/tls-local-2026-12-01.json) utilizó Traefik 3.7.15 y la
+tienda real de Compose: tres rutas HTTPS respondieron 200 y HTTP devolvió la redirección.
+También pasaron las pruebas que rechazan una IP o un certificado incorrectos. La
+integración de este cambio con K3s y EC2 se comprueba en la siguiente sesión; esas
+pruebas locales no se presentan como evidencia de HTTPS en AWS.
+
+La [guía de HTTPS](docs/HTTPS.md) explica el funcionamiento y el procedimiento.
+El arranque con `aws_session.py --apply` ya incluye la preparación y la comprobación
+interna de TLS antes de habilitar el acceso público.
 
 ## Observabilidad
 
@@ -450,8 +473,10 @@ de negocio. El almacenamiento de Prometheus es temporal, con retención de seis 
 | `scripts/remote/aws_k3s_node.py` | Configura cada nodo, valida descargas y conserva los tokens fuera de Terraform. |
 | `scripts/aws_deploy.py` | Despliega y consulta la tienda usando el inventario y SSH verificados. |
 | `scripts/remote/aws_deploy_node.py` | Conserva credenciales, ordena el despliegue y comprueba el pedido dentro del clúster. |
-| `scripts/aws_web.py` | Prepara el acceso HTTP por /32 y rechaza planes que modifiquen otros recursos. |
+| `scripts/aws_web.py` | Prepara HTTPS y la redirección HTTP por /32 y rechaza planes que modifiquen otros recursos. |
 | `scripts/aws_argocd.py` | Instala, consulta y solicita un sync manual con CI aprobada; guarda el acceso en privado. |
+| `scripts/aws_tls.py` | Prepara HTTPS, consulta su estado y exporta solo el certificado público. |
+| `deploy/tls/` | Configuración pública de Traefik y su almacén TLS predeterminado. |
 | `scripts/aws_monitoring.py` | Instala el monitoreo y comprueba metricas, datasource y dashboard. |
 | `deploy/monitoring/` | Valores del chart y dashboard versionados, sin contrasenas. |
 | `deploy/gitops/` | Application, AppProject, permisos por namespace y esquemas de validacion. |
@@ -490,7 +515,8 @@ código, usar `docker compose up --build -d --wait`.
 ## Alcance de esta versión
 
 Es una demostración con datos ficticios, sin pagos ni datos personales. La tienda no
-implementa autenticación y su acceso HTTP se limita a una IPv4 /32. Los paneles viajan
+implementa autenticación y su acceso se limita a una IPv4 /32. HTTPS usa un certificado
+autofirmado para el laboratorio. Los paneles viajan
 por túneles SSH; eso no implica TLS de extremo a extremo en la aplicación.
 
 Las imágenes se publican desde CI y se eligen por digest en los manifiestos. La publicación

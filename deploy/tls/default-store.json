@@ -1,0 +1,17 @@
+{
+  "apiVersion": "traefik.io/v1alpha1",
+  "kind": "TLSStore",
+  "metadata": {
+    "name": "default",
+    "namespace": "kube-system",
+    "labels": {
+      "app.kubernetes.io/managed-by": "tienda-cloud-bootstrap",
+      "app.kubernetes.io/part-of": "tienda-cloud"
+    }
+  },
+  "spec": {
+    "defaultCertificate": {
+      "secretName": "tienda-cloud-tls"
+    }
+  }
+}
